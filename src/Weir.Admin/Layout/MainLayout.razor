@@ -22,17 +22,18 @@
                 <FlareText Element="span" Typo="TypographyScale.TitleMedium" Weight="FontWeight.Bold" Mono="true">weir</FlareText>
             </FlareStack>
             @* Shrinks and scrolls sideways in a narrow bar, so the language picker and the account menu stay on
-               screen on a phone. FlareLinkTabs has no overflow mode of its own (unlike FlareTabs). *@
-            <FlareLinkTabs Style="flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;">
-                <FlareLinkTab Href="/" Match="NavMatchMode.Exact" Label="@AdminStrings.Nav_Dashboard" />
-                <FlareLinkTab Href="/endpoints" Label="@AdminStrings.Nav_Endpoints" />
-                <FlareLinkTab Href="/scopes" Label="@AdminStrings.Nav_Scopes" />
-                <FlareLinkTab Href="/keys" Label="@AdminStrings.Nav_Keys" />
-                <FlareLinkTab Href="/admins" Label="@AdminStrings.Nav_Admins" />
-                <FlareLinkTab Href="/logs" Label="@AdminStrings.Nav_Logs" />
-                <FlareLinkTab Href="/audit" Label="@AdminStrings.Nav_Audit" />
-                <FlareLinkTab Href="/settings" Label="@AdminStrings.Nav_Settings" />
-            </FlareLinkTabs>
+               screen on a phone. Flare removed FlareLinkTabs in 0.61; its documented replacement is route
+               links (FlareNavLink) carrying the tab bar classes in an own bar. *@
+            <nav class="flare-tabs__bar" style="flex:1 1 auto;min-width:0;">
+                <FlareNavLink Href="/" Match="NavMatchMode.Exact" Class="@TabClass("/")">@AdminStrings.Nav_Dashboard</FlareNavLink>
+                <FlareNavLink Href="/endpoints" Class="@TabClass("/endpoints")">@AdminStrings.Nav_Endpoints</FlareNavLink>
+                <FlareNavLink Href="/scopes" Class="@TabClass("/scopes")">@AdminStrings.Nav_Scopes</FlareNavLink>
+                <FlareNavLink Href="/keys" Class="@TabClass("/keys")">@AdminStrings.Nav_Keys</FlareNavLink>
+                <FlareNavLink Href="/admins" Class="@TabClass("/admins")">@AdminStrings.Nav_Admins</FlareNavLink>
+                <FlareNavLink Href="/logs" Class="@TabClass("/logs")">@AdminStrings.Nav_Logs</FlareNavLink>
+                <FlareNavLink Href="/audit" Class="@TabClass("/audit")">@AdminStrings.Nav_Audit</FlareNavLink>
+                <FlareNavLink Href="/settings" Class="@TabClass("/settings")">@AdminStrings.Nav_Settings</FlareNavLink>
+            </nav>
             <FlareSpacer />
             @* Session-expiry warning: the access token is refreshed reactively on a 401, so this only tells
                the user their session is about to lapse rather than letting an expiry surprise them. *@
@@ -121,6 +122,37 @@
     {
         _errorBoundary?.Recover();
         ScreenFit.ResetForNavigation(e.Location);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    /// The class list for one navigation tab: Flare's tab styles plus the active modifier when the
+    /// current route matches the link the same way <see cref="FlareNavLink"/> matches it.
+    /// </summary>
+    /// <param name="href">The link target.</param>
+    /// <returns>The CSS classes for the link.</returns>
+    private string TabClass(string href) =>
+        IsTabActive(href) ? "flare-tabs__tab flare-tabs__tab--active" : "flare-tabs__tab";
+
+    /// <summary>Whether <paramref name="href"/> is the active route; the root link matches exactly.</summary>
+    /// <param name="href">The link target.</param>
+    /// <returns>True when the link is active.</returns>
+    private bool IsTabActive(string href)
+    {
+        var current = Navigation.ToAbsoluteUri(Navigation.Uri).AbsoluteUri;
+        var absolute = Navigation.ToAbsoluteUri(href).AbsoluteUri;
+        if (current.Equals(absolute, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (href == "/")
+        {
+            return false;
+        }
+
+        return current.StartsWith(absolute, StringComparison.OrdinalIgnoreCase) &&
+            (current.Length == absolute.Length || current[absolute.Length] == '/');
     }
 
     /// <summary>Re-renders the shell when a page turns screen-fit on or off.</summary>

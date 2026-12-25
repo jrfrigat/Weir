@@ -35,6 +35,15 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Updated the SDK pin to 11.0.101 and every NuGet package to its latest stable release:
+  Microsoft.Extensions.* and Microsoft.AspNetCore.* 11.0.1, Microsoft.Data.Sqlite 11.0.1,
+  Microsoft.Bcl.Cryptography 11.0.1 (clears the transitive NU1903 advisory from SqlClient),
+  Dapper 2.1.100, Npgsql 11.0.0, Microsoft.Data.SqlClient 8.0.0, MySqlConnector 3.0.0,
+  Microsoft.IO.RecyclableMemoryStream 4.0.1, OpenTelemetry 1.22.0, Serilog.AspNetCore 11.0.1,
+  Serilog.Sinks.File 8.0.0, StackExchange.Redis 3.6.0, Grpc 2.85.0, Testcontainers 4.17.0,
+  xunit.runner.visualstudio 4.0.2 and Flare 0.73.8. Flare removed FlareLinkTabs in 0.61, so the
+  app-bar route tabs now use FlareNavLink with the tab bar classes, as Flare documents. The
+  Docker Hub description now says .NET 11 instead of .NET 10.
 - Bootstrap admin creation is idempotent when several replicas start at once on an empty control
   plane: losing the insert race re-checks the admin table and continues instead of failing startup.
 - Documentation covers Kubernetes and Docker Swarm deployment, the split between restart-required

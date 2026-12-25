@@ -131,7 +131,7 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: ${{ vars.DOCKERHUB_USERNAME }}/weir
-          short-description: "High-performance HTTP gateway: MSSQL/PostgreSQL stored procedures as a JSON API. .NET 10."
+          short-description: "High-performance HTTP gateway: MSSQL/PostgreSQL stored procedures as a JSON API. .NET 11."
           readme-filepath: build/dockerhub-overview.md
 
       - name: Create GitHub Release

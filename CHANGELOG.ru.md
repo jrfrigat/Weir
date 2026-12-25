@@ -35,6 +35,15 @@
 
 ### Изменено
 
+- SDK закреплён на 11.0.101, все NuGet-пакеты обновлены до последних стабильных версий:
+  Microsoft.Extensions.* и Microsoft.AspNetCore.* 11.0.1, Microsoft.Data.Sqlite 11.0.1,
+  Microsoft.Bcl.Cryptography 11.0.1 (убирает транзитивную NU1903 из SqlClient), Dapper 2.1.100,
+  Npgsql 11.0.0, Microsoft.Data.SqlClient 8.0.0, MySqlConnector 3.0.0,
+  Microsoft.IO.RecyclableMemoryStream 4.0.1, OpenTelemetry 1.22.0, Serilog.AspNetCore 11.0.1,
+  Serilog.Sinks.File 8.0.0, StackExchange.Redis 3.6.0, Grpc 2.85.0, Testcontainers 4.17.0,
+  xunit.runner.visualstudio 4.0.2 и Flare 0.73.8. Flare удалил FlareLinkTabs в 0.61, поэтому
+  вкладки маршрутов в app bar теперь собраны на FlareNavLink с классами tab bar, как рекомендует
+  Flare. Описание в Docker Hub теперь говорит .NET 11 вместо .NET 10.
 - Bootstrap-админ создаётся идемпотентно при одновременном старте нескольких реплик на пустой
   control plane: проигравший гонку вставки перечитывает таблицу админов и продолжает старт вместо
   падения.

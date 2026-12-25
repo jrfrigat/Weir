@@ -186,7 +186,7 @@ public sealed class RedisResponseCacheIntegrationTests(RedisResponseCacheIntegra
         {
             builder.UseSetting("Weir:ResponseCache:Provider", "Redis");
             builder.UseSetting("Weir:ResponseCache:Redis:Namespace", identity);
-            builder.UseSetting("Weir:ResponseCache:Redis:ConnectionString", connectionOptions.ToString());
+            builder.UseSetting("Weir:ResponseCache:Redis:ConnectionString", connectionOptions.ToString(includePassword: true));
         });
         using var client = configured.CreateClient();
         var json = await SettingsJsonAsync(client);
