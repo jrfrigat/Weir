@@ -1,0 +1,110 @@
+# Docker Swarm stack for Weir in multi-replica (HA) mode on a shared PostgreSQL control plane and
+# Redis. Deploy with:  docker stack deploy -c deploy/swarm/docker-stack.yml weir
+# Create the external secrets and the overlay network is created by the stack (weir_weir).
+# See deploy/swarm/README.md for the full runbook.
+version: "3.8"
+
+services:
+  weir:
+    image: ${WEIR_IMAGE:-ghcr.io/jrfrigat/weir:4.0.0}
+    # Drain in-flight requests on SIGTERM (stop_grace_period covers the 900 s request timeout).
+    stop_grace_period: 950s
+    # Only the endpoint API (8080) is published through the routing mesh. The admin surface (8081)
+    # is deliberately not published: reach it over the overlay network (see README) or through a
+    # sticky reverse proxy, because the SignalR dashboard hub needs negotiate and the WebSocket to
+    # land on the same task.
+    ports:
+      - target: 8080
+        published: 8080
+        protocol: tcp
+        mode: ingress
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      Weir__HighAvailability: "true"
+      Weir__ControlPlane__Provider: "Postgres"
+      Weir__ControlPlane__ReloadSeconds: "30"
+      Weir__Ports__DataPlanePort: "8080"
+      Weir__Ports__AdminPort: "8081"
+      Weir__Logging__FileEnabled: "false"
+      Weir__Logging__ConsoleEnabled: "true"
+      Weir__Logging__Format: "Json"
+      Weir__DataPlane__RequestTimeoutSeconds: "900"
+      Weir__ShutdownTimeoutSeconds: "950"
+      Weir__DataPlane__MaxRequestBodyBytes: "33554432"
+      Weir__DataPlane__MaxConcurrentRequestsPerConnection: "0"
+      # Replace with the CIDR your reverse proxy reaches the overlay network from.
+      Weir__Network__TrustedProxies__0: "10.0.0.0/8"
+      Weir__Network__ForwardLimit: "1"
+      Weir__ResponseCache__Provider: "Redis"
+      Weir__ResponseCache__Redis__Namespace: "weir"
+      Weir__Admin__Username: "admin"
+      Weir__DataConnections__m2__Provider: "SqlServer"
+      # Swarm secrets are files under /run/secrets; *_FILE reads them once at startup.
+      Weir__Jwt__SigningKey_FILE: /run/secrets/weir_jwt_signing_key
+      Weir__ControlPlane__ConnectionString_FILE: /run/secrets/weir_control_plane_connection
+      Weir__DataConnections__m2__ConnectionString_FILE: /run/secrets/weir_m2_connection
+      Weir__Admin__Password_FILE: /run/secrets/weir_admin_password
+      Weir__RateLimit__RedisConnectionString_FILE: /run/secrets/weir_redis_connection
+      Weir__ResponseCache__Redis__ConnectionString_FILE: /run/secrets/weir_redis_connection
+    secrets:
+      - weir_jwt_signing_key
+      - weir_control_plane_connection
+      - weir_m2_connection
+      - weir_admin_password
+      - weir_redis_connection
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /health/live HTTP/1.0\r\n\r\n" >&3 && head -n 1 <&3 | grep -q " 200 "'
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - weir
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+    deploy:
+      replicas: 3
+      endpoint_mode: vip
+      update_config:
+        parallelism: 1
+        order: start-first
+        delay: 10s
+        monitor: 15s
+        failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      restart_policy:
+        condition: any
+        delay: 5s
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1024M
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+
+networks:
+  weir:
+    driver: overlay
+    # Attachable so one-off containers (admin access, diagnostics) can join the stack network.
+    attachable: true
+
+secrets:
+  weir_jwt_signing_key:
+    external: true
+  weir_control_plane_connection:
+    external: true
+  weir_m2_connection:
+    external: true
+  weir_admin_password:
+    external: true
+  weir_redis_connection:
+    external: true
