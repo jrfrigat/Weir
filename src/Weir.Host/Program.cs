@@ -122,7 +122,7 @@ else
     {
         throw new InvalidOperationException(
             "Weir:HighAvailability is enabled but the control plane is SQLite, which is single-node. " +
-            "Set Weir:ControlPlane:Provider = Postgres (and a shared connection string) so every instance " +
+            "Set Weir:ControlPlane:Provider = Postgres or SqlServer (and a shared connection string) so every instance " +
             "shares one control database, or clear Weir:HighAvailability for a single-node deployment.");
     }
 

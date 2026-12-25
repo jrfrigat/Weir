@@ -29,6 +29,19 @@ public interface IRuntimeSettings : IResponseCacheSettings
     /// <param name="settings">The new settings.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task UpdateAsync(WeirSystemSettings settings, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Re-reads the persisted settings document and applies it when it differs from the document
+    /// already in force. Called by the periodic control-plane refresh so a change saved through
+    /// another instance reaches this one; the hot path only ever reads <see cref="Current"/>.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>True when the snapshot was replaced; false when nothing changed or the document was unreadable.</returns>
+    /// <remarks>
+    /// The default implementation is a no-op for custom implementations and test doubles that hold a
+    /// fixed snapshot; <see cref="RuntimeSettings"/> overrides it to re-read the stored document.
+    /// </remarks>
+    Task<bool> ReloadAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
 }
 
 /// <summary>Default <see cref="IRuntimeSettings"/> backed by the control-plane store.</summary>
@@ -45,6 +58,18 @@ public sealed partial class RuntimeSettings : IRuntimeSettings
 
     /// <summary>Logger for a stored document that cannot be parsed; defaults to a no-op logger.</summary>
     private readonly ILogger<RuntimeSettings> _logger;
+
+    /// <summary>
+    /// Serializes local updates and background reloads so a stale reload cannot overwrite a pending
+    /// local write. Never taken on the hot path: <see cref="Current"/> stays a plain volatile read.
+    /// </summary>
+    private readonly object _writeLock = new();
+
+    /// <summary>
+    /// The raw persisted document this instance last read or wrote, compared by ordinal equality so an
+    /// unchanged document costs one string compare and never a deserialization or a snapshot swap.
+    /// </summary>
+    private string? _appliedJson;
 
     /// <summary>Creates the service, seeding the snapshot from the bound data-plane options.</summary>
     /// <param name="store">The control-plane store.</param>
@@ -87,24 +112,10 @@ public sealed partial class RuntimeSettings : IRuntimeSettings
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         var json = await _store.GetSettingsJsonAsync(cancellationToken);
-        if (string.IsNullOrWhiteSpace(json))
+        lock (_writeLock)
         {
-            return;
-        }
-
-        try
-        {
-            var stored = JsonSerializer.Deserialize<WeirSystemSettings>(json, Json);
-            if (stored is not null)
-            {
-                _current = stored;
-            }
-        }
-        catch (JsonException exception)
-        {
-            // A malformed document must not prevent startup; keep the seeded defaults. Say so, because
-            // otherwise the operator sees the seeded values and cannot tell them from the stored ones.
-            LogSettingsParseFailed(exception);
+            _appliedJson = null;
+            ApplyStoredDocument(json, reloaded: false);
         }
     }
 
@@ -112,12 +123,73 @@ public sealed partial class RuntimeSettings : IRuntimeSettings
     public async Task UpdateAsync(WeirSystemSettings settings, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        await _store.SaveSettingsJsonAsync(JsonSerializer.Serialize(settings, Json), cancellationToken);
-        _current = settings;
+        var json = JsonSerializer.Serialize(settings, Json);
+        await _store.SaveSettingsJsonAsync(json, cancellationToken);
+        lock (_writeLock)
+        {
+            _current = settings;
+            _appliedJson = json;
+        }
     }
 
-    /// <summary>Logs that a stored settings document could not be parsed and the seeded defaults are in force.</summary>
+    /// <inheritdoc />
+    public async Task<bool> ReloadAsync(CancellationToken cancellationToken = default)
+    {
+        var json = await _store.GetSettingsJsonAsync(cancellationToken);
+        lock (_writeLock)
+        {
+            return ApplyStoredDocument(json, reloaded: true);
+        }
+    }
+
+    /// <summary>
+    /// Applies a stored settings document when it differs from the one already in force. Must be
+    /// called under <see cref="_writeLock"/>.
+    /// </summary>
+    /// <param name="json">The raw stored document, or null/whitespace when none is stored.</param>
+    /// <param name="reloaded">Whether this is a periodic reload (logs an Information entry on swap).</param>
+    /// <returns>True when the snapshot was replaced.</returns>
+    private bool ApplyStoredDocument(string? json, bool reloaded)
+    {
+        if (string.IsNullOrWhiteSpace(json) || string.Equals(_appliedJson, json, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        try
+        {
+            var stored = JsonSerializer.Deserialize<WeirSystemSettings>(json, Json);
+            if (stored is null)
+            {
+                _appliedJson = json;
+                return false;
+            }
+
+            _current = stored;
+            _appliedJson = json;
+            if (reloaded)
+            {
+                LogSettingsReloaded();
+            }
+
+            return true;
+        }
+        catch (JsonException exception)
+        {
+            // A malformed document must not prevent startup or reload; keep the settings already in
+            // force. Remember the text so the same broken document is reported once, not on every tick.
+            _appliedJson = json;
+            LogSettingsParseFailed(exception);
+            return false;
+        }
+    }
+
+    /// <summary>Logs that a stored settings document could not be parsed and the previous settings remain in force.</summary>
     /// <param name="exception">The parse failure.</param>
-    [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Stored runtime settings could not be parsed; the seeded defaults are in use until the document is fixed.")]
+    [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Stored runtime settings could not be parsed; the previous settings remain in use until the document is fixed.")]
     private partial void LogSettingsParseFailed(Exception exception);
+
+    /// <summary>Logs that a periodic reload applied a changed settings document from the control plane.</summary>
+    [LoggerMessage(EventId = 2, Level = LogLevel.Information, Message = "Runtime settings reloaded from the control plane.")]
+    private partial void LogSettingsReloaded();
 }

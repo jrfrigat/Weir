@@ -122,13 +122,51 @@ public class CatalogRefreshEvictionTests : IDisposable
         Assert.Empty(cache.Evictions);
     }
 
+    /// <summary>
+    /// Runtime settings written through one instance reach another on its next reload tick: the same
+    /// timer that carries endpoint edits carries the settings document, so an operator's change in the
+    /// admin panel is not stranded on the pod that received the PUT.
+    /// </summary>
+    /// <returns>The completed check.</returns>
+    [Fact]
+    public async Task A_Settings_Change_Made_On_Another_Instance_Reaches_This_Instance()
+    {
+        var store = NewStore();
+        var settings = new RuntimeSettings(store, Options.Create(new WeirDataPlaneOptions { MaxRows = 5 }));
+        await settings.InitializeAsync();
+        var catalog = new FakeCatalog(Endpoint(new DateTimeOffset(2026, 7, 17, 12, 0, 0, TimeSpan.Zero)));
+        catalog.RunOnLoad(2, () => store.SaveSettingsJsonAsync("{\"maxRows\":42}"));
+        var cache = new RecordingCache();
+
+        using var service = Service(catalog, cache, store, settings);
+        await service.StartAsync(CancellationToken.None);
+        var deadline = DateTime.UtcNow + Timeout;
+        while (settings.Current.MaxRows != 42 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(50);
+        }
+
+        await service.StopAsync(CancellationToken.None);
+        Assert.Equal(42, settings.Current.MaxRows);
+    }
+
     /// <summary>Builds the service under test with the shortest interval its options allow.</summary>
     /// <param name="catalog">The catalog to reload.</param>
     /// <param name="cache">The cache to evict from.</param>
     /// <param name="store">The store to read purge stamps from; a throwaway one when not supplied.</param>
+    /// <param name="settings">Runtime settings to reload; real settings over the same store when not supplied.</param>
     /// <returns>The service, not yet started.</returns>
-    private CatalogRefreshService Service(FakeCatalog catalog, RecordingCache cache, IControlPlaneStore? store = null) =>
-        new(catalog, store ?? NewStore(), cache, Options.Create(new CatalogRefreshOptions { ReloadSeconds = 1 }), NullLogger<CatalogRefreshService>.Instance);
+    private CatalogRefreshService Service(FakeCatalog catalog, RecordingCache cache, IControlPlaneStore? store = null, IRuntimeSettings? settings = null)
+    {
+        var actualStore = store ?? NewStore();
+        return new(
+            catalog,
+            actualStore,
+            cache,
+            settings ?? new RuntimeSettings(actualStore, Options.Create(new WeirDataPlaneOptions())),
+            Options.Create(new CatalogRefreshOptions { ReloadSeconds = 1 }),
+            NullLogger<CatalogRefreshService>.Instance);
+    }
 
     /// <summary>
     /// Opens a real control-plane store on a throwaway database rather than faking one. The purge stamp

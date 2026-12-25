@@ -26,6 +26,7 @@ public sealed class CatalogRefreshService : BackgroundService
     private readonly IEndpointCatalog _catalog;
     private readonly IControlPlaneStore _store;
     private readonly IResponseCache _cache;
+    private readonly IRuntimeSettings _runtimeSettings;
     private readonly ILogger<CatalogRefreshService> _logger;
     private readonly TimeSpan _interval;
 
@@ -47,19 +48,23 @@ public sealed class CatalogRefreshService : BackgroundService
     /// <param name="catalog">The endpoint catalog to reload.</param>
     /// <param name="store">The control-plane store the force-purge stamps are read from.</param>
     /// <param name="cache">The response cache to evict changed routes from.</param>
+    /// <param name="runtimeSettings">The runtime settings to re-read so changes made elsewhere apply here too.</param>
     /// <param name="options">The refresh options.</param>
     /// <param name="logger">The logger.</param>
     public CatalogRefreshService(
         IEndpointCatalog catalog,
         IControlPlaneStore store,
         IResponseCache cache,
+        IRuntimeSettings runtimeSettings,
         IOptions<CatalogRefreshOptions> options,
         ILogger<CatalogRefreshService> logger)
     {
+        ArgumentNullException.ThrowIfNull(runtimeSettings);
         ArgumentNullException.ThrowIfNull(options);
         _catalog = catalog;
         _store = store;
         _cache = cache;
+        _runtimeSettings = runtimeSettings;
         _logger = logger;
         _interval = TimeSpan.FromSeconds(Math.Max(0, options.Value.ReloadSeconds));
     }
@@ -85,6 +90,17 @@ public sealed class CatalogRefreshService : BackgroundService
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     Log.CatalogReloadFailed(_logger, ex);
+                }
+
+                // Settings ride the same tick but fail independently: a broken settings document or a
+                // transient store error must not stop the catalog from refreshing, and the reverse.
+                try
+                {
+                    await _runtimeSettings.ReloadAsync(stoppingToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    Log.SettingsReloadFailed(_logger, ex);
                 }
             }
         }

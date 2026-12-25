@@ -273,12 +273,14 @@ Run several instances behind a load balancer:
   control plane is single-node; do not run several instances against per-node SQLite files.
 - Set `Weir:HighAvailability=true` on every instance. This is an assertion that the deployment is
   multi-instance: the host then refuses to start on the SQLite control plane (which would give each node
-  a divergent, private copy of the metadata) and requires the shared PostgreSQL control plane instead.
+  a divergent, private copy of the metadata) and requires a shared PostgreSQL or SQL Server control plane instead.
 - Set a stable `Weir:Jwt:SigningKey` on every instance (required in Production) so a token issued by
   one instance is accepted by the others. The refresh-token store is in the shared control plane, so a
   session renews and revokes consistently across instances.
 - Set `Weir:ControlPlane:ReloadSeconds` (e.g. `30`) so metadata changes made on one instance reach
-  the others. This is also what carries cache eviction between them: on each reload an instance drops
+  the others. The same tick re-reads the runtime settings document, so settings edited on one instance
+  reach the rest within the interval too (the instance that served the `PUT` applies them at once).
+  This is also what carries cache eviction between them: on each reload an instance drops
   the cached responses of every route whose definition changed, so the interval you set here is the
   longest an edit made elsewhere can still be answered from an old body. Leaving it at zero in a
   multi-instance deployment means edits never reach the other instances at all.

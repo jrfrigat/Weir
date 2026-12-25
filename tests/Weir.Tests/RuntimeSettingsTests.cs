@@ -107,6 +107,64 @@ public class RuntimeSettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task Reload_Picks_Up_A_Change_Saved_By_Another_Instance()
+    {
+        var store = NewStore();
+        await store.InitializeAsync();
+        var first = new RuntimeSettings(store, Options.Create(new WeirDataPlaneOptions { MaxRows = 5 }));
+        await first.InitializeAsync();
+        var second = new RuntimeSettings(store, Options.Create(new WeirDataPlaneOptions { MaxRows = 5 }));
+        await second.InitializeAsync();
+        Assert.Equal(5, second.Current.MaxRows);
+
+        // One instance saves a new document; the other learns it only on its next periodic reload.
+        await first.UpdateAsync(new WeirSystemSettings { MaxRows = 9, RequestTimeoutSeconds = 12 });
+        Assert.Equal(5, second.Current.MaxRows);
+        Assert.True(await second.ReloadAsync());
+        Assert.Equal(9, second.Current.MaxRows);
+        Assert.Equal(12, second.Current.RequestTimeoutSeconds);
+    }
+
+    [Fact]
+    public async Task Reload_Without_Changes_Keeps_The_Same_Snapshot()
+    {
+        var store = NewStore();
+        await store.InitializeAsync();
+        var settings = new RuntimeSettings(store, Options.Create(new WeirDataPlaneOptions { MaxRows = 5 }));
+        await settings.InitializeAsync();
+        await settings.UpdateAsync(new WeirSystemSettings { MaxRows = 9 });
+        var snapshot = settings.Current;
+
+        // The document in the store is byte-for-byte the one this instance wrote and applied, so no
+        // swap, no deserialization and the hot-path reference stays put.
+        Assert.False(await settings.ReloadAsync());
+        Assert.Same(snapshot, settings.Current);
+    }
+
+    [Fact]
+    public async Task Reload_Keeps_The_Current_Snapshot_For_A_Broken_Document_And_Reports_It_Once()
+    {
+        var store = NewStore();
+        await store.InitializeAsync();
+        var logger = new CapturingLogger();
+        var settings = new RuntimeSettings(store, Options.Create(new WeirDataPlaneOptions { MaxRows = 5 }), logger);
+        await settings.InitializeAsync();
+        await settings.UpdateAsync(new WeirSystemSettings { MaxRows = 9 });
+
+        await store.SaveSettingsJsonAsync("{ broken");
+        Assert.False(await settings.ReloadAsync());
+        Assert.Equal(9, settings.Current.MaxRows);
+        Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning);
+
+        // The same broken text is not reported again on every tick; a fixed document is applied.
+        Assert.False(await settings.ReloadAsync());
+        Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning);
+        await store.SaveSettingsJsonAsync("{\"maxRows\":77}");
+        Assert.True(await settings.ReloadAsync());
+        Assert.Equal(77, settings.Current.MaxRows);
+    }
+
+    [Fact]
     public async Task A_Corrupt_Stored_Document_Is_Reported_And_Leaves_The_Seed()
     {
         var store = NewStore();

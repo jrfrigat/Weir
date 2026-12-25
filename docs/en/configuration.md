@@ -15,9 +15,9 @@ becomes `Weir__DataConnections__default__ConnectionString`.
 | :-- | :-- | :-- |
 | Provider | `Sqlite` | Control-plane store. `Sqlite` (single node), or `Postgres` / `SqlServer` (a shared server database, for high availability). |
 | ConnectionString | `Data Source=weir-control.db` | Connection string for Weir's own metadata store. For `Postgres`, an Npgsql connection string is required. |
-| ReloadSeconds | `0` | How often each instance reloads the endpoint catalog from the store. Set to e.g. `30` in a multi-instance (HA) deployment so metadata changes made on one instance reach the others; `0` disables it (single node). |
+| ReloadSeconds | `0` | How often each instance reloads the endpoint catalog and runtime settings from the store. Set to e.g. `30` in a multi-instance (HA) deployment so metadata and settings changes made on one instance reach the others; `0` disables it (single node). |
 
-For a high-availability deployment run several Weir instances against one PostgreSQL control database:
+For a high-availability deployment run several Weir instances against one shared PostgreSQL or SQL Server control database:
 
 ```sh
 Weir__ControlPlane__Provider=Postgres
@@ -26,8 +26,8 @@ Weir__HighAvailability=true
 ```
 
 `Weir:HighAvailability` (default `false`) asserts that the deployment is multi-instance. When `true`, the
-host refuses to start on the single-node SQLite control plane and requires the shared PostgreSQL control
-plane, so several instances cannot silently run against divergent per-node metadata files. See
+host refuses to start on the single-node SQLite control plane and requires a shared PostgreSQL or SQL
+Server control plane, so several instances cannot silently run against divergent per-node metadata files. See
 [Deployment - High availability](deployment.md#high-availability) for the full HA checklist (shared JWT
 key, Redis rate limiter, cross-instance metrics via OTLP).
 
@@ -285,8 +285,10 @@ Contracts/Abstractions and the driver; it consumes `IResponseCacheSettings` and 
 `ResponseCacheWriteMaxPendingBytes` and `ResponseCacheWriteTimeoutMilliseconds` are editable at runtime from the admin **Settings** screen (or `GET` /
 `PUT /admin/api/settings`, Admin role, audited).
 The edited values are stored in the control plane, so they survive restarts and reach every instance
-that shares a control database. `MaxRequestBodyBytes` is shown read-only there because it is applied to
-the web server at startup and needs a restart to change.
+that shares a control database: the instance that served the `PUT` applies them immediately, and every
+other instance picks them up on its next `Weir:ControlPlane:ReloadSeconds` reload. `MaxRequestBodyBytes`
+is shown read-only there because it is applied to the web server at startup and needs a restart to
+change.
 
 Three further settings exist only at runtime - they have no `appsettings.json` seed and are edited in
 the same place, under the **Request log** group:

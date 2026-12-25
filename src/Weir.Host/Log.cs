@@ -130,6 +130,12 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "Periodic endpoint-catalog reload failed; keeping the previous snapshot.")]
     public static partial void CatalogReloadFailed(ILogger logger, Exception exception);
 
+    /// <summary>Logs that a periodic runtime-settings reload failed.</summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Periodic runtime-settings reload failed; keeping the previous settings.")]
+    public static partial void SettingsReloadFailed(ILogger logger, Exception exception);
+
     /// <summary>Logs that no bootstrap admin credentials were configured, so no admin is created at start.</summary>
     /// <param name="logger">The logger.</param>
     [LoggerMessage(Level = LogLevel.Debug, Message = "No bootstrap admin credentials configured; no admin account is created at start.")]
