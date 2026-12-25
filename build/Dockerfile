@@ -23,9 +23,11 @@ WORKDIR /app
 COPY --from=build /app ./
 
 # Run as the non-root user the aspnet image defines ($APP_UID, the "app" account). The application
-# directory is owned by root, so give the app its own /app/logs: the default rolling file log stays
-# writable without a mounted volume, while Kubernetes manifests switch logging to stdout.
-RUN mkdir -p /app/logs && chown "$APP_UID" /app/logs
+# directory is owned by root, so give the app its own /app/logs and /data: /app/logs keeps the default
+# rolling file log writable without a mounted volume, and /data is the SQLite control-plane volume
+# mount. Docker seeds a new named volume with the image directory's owner, so /data must exist here
+# or a fresh volume would be root-owned and the non-root host could not write its database.
+RUN mkdir -p /app/logs /data && chown "$APP_UID" /app/logs /data
 USER $APP_UID
 
 EXPOSE 8080

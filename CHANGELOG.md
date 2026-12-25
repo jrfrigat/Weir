@@ -30,8 +30,12 @@ All notable changes to this project are documented here. The format is based on
   and objects in `output` or `messages` are no longer mistaken for rows.
 - `Weir:ShutdownTimeoutSeconds` configures how long the host drains in-flight requests on SIGTERM,
   so long streaming calls survive a pod stop when set with a matching termination grace period.
-  The container image runs as the non-root `app` user (uid 1654) with a writable `/app/logs`;
-  releases publish linux/amd64 and linux/arm64 images and CI builds the image on every push/PR.
+  The container image runs as the non-root `app` user (uid 1654) with writable `/app/logs` and
+  `/data` (so a fresh named volume for the SQLite control plane inherits the app owner);
+  `run-docker-compose.bat` re-owns `/data` before starting, repairing a volume created by an older
+  root-run image, and startup reports the database path and the one-time `chown` command when SQLite
+  is read-only instead of exposing only the bare SQLite error. Releases publish linux/amd64 and
+  linux/arm64 images and CI builds the image on every push/PR.
 
 ### Changed
 

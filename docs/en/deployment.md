@@ -47,6 +47,20 @@ metadata (endpoints, keys, scopes, admins, audit, settings) to persist across co
 and point `Weir__ControlPlane__ConnectionString` at it, e.g. `Data Source=/data/weir-control.db` with
 a volume mounted at `/data`.
 
+The image runs as the non-root `app` user (uid 1654) and ships `/data` owned by that user, so a fresh
+named volume mounted at `/data` is writable. A volume created by an older image that ran as root keeps
+its root-owned database files and must be re-owned once before the new image can write SQLite:
+
+```sh
+docker run --rm --user root -v weir_weir-data:/data --entrypoint chown weir:latest -R 1654:1654 /data
+```
+
+Use your image reference instead of `weir:latest` (for example `ghcr.io/jrfrigat/weir:latest`) and the
+actual volume name from `docker volume ls` if your Compose project directory is not `weir`. Without this
+step startup fails with `SQLite Error 8: 'attempt to write a readonly database'`; Weir now names the
+database path and this one-time command in the error. `run-docker-compose.bat` and the Compose flow
+below run the same one-shot `chown` automatically.
+
 Weir writes rolling log files to `Weir:Logging:Directory` (default `logs`, relative to the content
 root). Mount a volume there, or set the directory to a mounted path, if you want logs to survive
 container recreation; otherwise ship them to your platform's log pipeline via the console sink.
@@ -65,7 +79,10 @@ docker compose up -d --build
 # Admin console:  http://localhost:8081   (keep this one private)
 ```
 
-The control-plane SQLite is persisted in the `weir-data` volume.
+The control-plane SQLite is persisted in the `weir-data` volume. `run-docker-compose.bat` builds the
+image, re-owns `/data` inside that volume for uid 1654 (which also repairs a volume created by an older
+root-run image), and then starts the service. If you call `docker compose up` directly on an existing
+volume from an older root-run image, run the one-time `chown` command from the image section first.
 
 > `Trusted_Connection=True` (Windows Integrated Authentication) does not work from inside a Linux
 > container - the container has no Windows identity. To reach SQL Server from the container, use SQL

@@ -73,6 +73,31 @@ public sealed class SqliteControlPlaneStore : IControlPlaneStore
     /// <inheritdoc />
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
+        try
+        {
+            await InitializeCoreAsync(cancellationToken);
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is 8 or 14)
+        {
+            // 8 = SQLITE_READONLY, 14 = SQLITE_CANTOPEN. The common cause in the container is a /data
+            // volume created by an older root-run image: the non-root host can read the database but
+            // cannot write WAL/journal files. Name the path and the one-time fix instead of a bare
+            // "attempt to write a readonly database".
+            var dataSource = new SqliteConnectionStringBuilder(_connectionString).DataSource;
+            throw new InvalidOperationException(
+                $"The SQLite control-plane database '{dataSource}' is not writable (SQLite error {ex.SqliteErrorCode}). " +
+                "Ensure its directory and file are writable by the Weir process. " +
+                "In the Weir container (uid 1654), a /data volume created by an older root-run image must be " +
+                "re-owned once: docker run --rm --user root -v <volume>:/data --entrypoint chown <image> -R 1654:1654 /data",
+                ex);
+        }
+    }
+
+    /// <summary>Runs the open, pragmas, verification and pending migrations for <see cref="InitializeAsync"/>.</summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes when the schema is current.</returns>
+    private async Task InitializeCoreAsync(CancellationToken cancellationToken)
+    {
         await using var conn = await OpenAsync(cancellationToken);
         // journal_mode is a persistent database property and cannot be changed inside a transaction.
         await conn.ExecuteAsync("PRAGMA journal_mode=WAL;");

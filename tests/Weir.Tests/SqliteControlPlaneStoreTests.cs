@@ -42,6 +42,25 @@ public class SqliteControlPlaneStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Initialize_On_ReadOnly_Database_Explains_Not_Writable()
+    {
+        var database = new TempSqliteDatabase("weir-readonly");
+        _databases.Add(database);
+        await File.WriteAllBytesAsync(database.Path, []);
+        var store = new SqliteControlPlaneStore(
+            Options.Create(new SqliteControlPlaneOptions
+            {
+                ConnectionString = $"Data Source={database.Path};Mode=ReadOnly",
+            }),
+            TimeProvider.System);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => store.InitializeAsync());
+        Assert.Contains(database.Path, exception.Message, StringComparison.Ordinal);
+        Assert.Contains("not writable", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.IsType<SqliteException>(exception.InnerException);
+    }
+
+    [Fact]
     public async Task Initialize_Is_Idempotent()
     {
         var store = NewStore();

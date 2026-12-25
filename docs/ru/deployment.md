@@ -47,6 +47,21 @@ compose-файл в этом репозитории делает именно т
 контейнера, и направьте `Weir__ControlPlane__ConnectionString` на него, например
 `Data Source=/data/weir-control.db` с volume, смонтированным в `/data`.
 
+Образ работает от non-root пользователя `app` (uid 1654) и содержит `/data` с этим владельцем, поэтому
+свежий named volume, смонтированный в `/data`, доступен для записи. Volume, созданный старым образом,
+который работал от root, хранит root-owned файлы БД: перед запуском нового образа его нужно один раз
+вернуть пользователю приложения:
+
+```sh
+docker run --rm --user root -v weir_weir-data:/data --entrypoint chown weir:latest -R 1654:1654 /data
+```
+
+Используйте свою ссылку на образ вместо `weir:latest` (например `ghcr.io/jrfrigat/weir:latest`) и
+фактическое имя volume из `docker volume ls`, если каталог Compose-проекта не называется `weir`. Без
+этого старт падает с `SQLite Error 8: 'attempt to write a readonly database'`; теперь Weir указывает в
+ошибке путь к БД и эту одноразовую команду. `run-docker-compose.bat` и описанный ниже Compose-запуск
+выполняют тот же одноразовый `chown` автоматически.
+
 Weir пишет rolling-файлы логов в `Weir:Logging:Directory` (по умолчанию `logs`, относительно content
 root). Смонтируйте туда volume или задайте директорию на смонтированный путь, если хотите, чтобы логи
 переживали пересоздание контейнера; иначе отправляйте их в лог-пайплайн платформы через консольный sink.
@@ -65,7 +80,10 @@ docker compose up -d --build
 # Админка:       http://localhost:8081   (этот порт держите закрытым)
 ```
 
-SQLite control-plane сохраняется в volume `weir-data`.
+SQLite control-plane сохраняется в volume `weir-data`. `run-docker-compose.bat` собирает образ,
+возвращает `/data` внутри этого volume владельцу 1654 (это же исправляет volume от старого
+root-образа) и затем запускает сервис. Если запускать `docker compose up` напрямую со старым volume от
+root-образа, сначала выполните одноразовую команду `chown` из раздела об образе.
 
 > `Trusted_Connection=True` (Windows Integrated Authentication) не работает изнутри Linux-контейнера -
 > у контейнера нет Windows-идентичности. Чтобы достучаться до SQL Server из контейнера, используйте
