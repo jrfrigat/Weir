@@ -1,0 +1,66 @@
+# Data plane: the published endpoint API. Replace the host and the TLS secret with your values.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: weir-data
+  annotations:
+    # Import requests can reach the Weir body limit (32 MiB); keep the proxy above it.
+    nginx.ingress.kubernetes.io/proxy-body-size: "36m"
+    # A streaming procedure may pause between chunks; keep both proxy timeouts above
+    # RequestTimeoutSeconds (900 s). Weir also sends X-Accel-Buffering: no on streamed responses.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "950"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "950"
+    # Do not let nginx buffer streamed bodies; X-Accel-Buffering already handles the gzip filter,
+    # and turning buffering off removes the remaining hop delay for streamed responses.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - api.weir.example.com
+      secretName: weir-data-tls
+  rules:
+    - host: api.weir.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: weir-data
+                port:
+                  number: 8080
+---
+# Admin surface: the admin API, dashboard hub and the admin PWA. Keep this host private (VPN,
+# internal DNS, IP allowlist). nginx-ingress supports WebSocket upgrades for /hubs/dashboard by
+# default; cookie affinity is required because SignalR negotiate and the socket connect are
+# separate requests that must land on the same replica.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: weir-admin
+  annotations:
+    nginx.ingress.kubernetes.io/affinity: "cookie"
+    nginx.ingress.kubernetes.io/session-cookie-name: "weir-admin-affinity"
+    nginx.ingress.kubernetes.io/session-cookie-samesite: "Lax"
+    nginx.ingress.kubernetes.io/session-cookie-secure: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "36m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "950"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "950"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - admin.weir.example.com
+      secretName: weir-admin-tls
+  rules:
+    - host: admin.weir.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: weir-admin
+                port:
+                  number: 8081

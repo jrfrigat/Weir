@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: weir
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: weir
+  policyTypes:
+    - Ingress
+  ingress:
+    # Both surfaces are reached through the ingress controller only. The admin port (8081) is
+    # deliberately limited to the ingress namespace; add another namespaceSelector rule for 8080
+    # when in-cluster consumers call the data service directly.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 8081

@@ -54,6 +54,16 @@ var builder = WebApplication.CreateBuilder(args);
 // Files are read once here at startup; values are never logged.
 builder.Configuration.AddInMemoryCollection(EnvironmentFileSecrets.Read(Environment.GetEnvironmentVariables()));
 
+// Graceful drain on SIGTERM: a streaming call may run up to RequestTimeoutSeconds, far past the 30 s
+// host default, so a container deployment sets the drain window to cover it. Zero or absent keeps
+// the host default.
+var shutdownTimeoutSeconds = builder.Configuration.GetValue<int?>("Weir:ShutdownTimeoutSeconds");
+if (shutdownTimeoutSeconds is > 0)
+{
+    builder.Services.Configure<Microsoft.Extensions.Hosting.HostOptions>(options =>
+        options.ShutdownTimeout = TimeSpan.FromSeconds(shutdownTimeoutSeconds.Value));
+}
+
 // Structured logging via Serilog: a rolling file sink (directory, interval, size, retention and format
 // from Weir:Logging) plus an optional console sink. Configured before the container is built so every
 // component logs through it.

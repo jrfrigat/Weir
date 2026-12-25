@@ -361,6 +361,7 @@ Weir также всегда шлёт `X-Content-Type-Options: nosniff`, `X-Fram
 | ASPNETCORE_URLS | Адрес(а) прослушивания, например `http://+:8080`. |
 | ASPNETCORE_ENVIRONMENT | `Development` / `Production`. Development подгружает `appsettings.Development.json`. |
 | Logging:LogLevel:* | Стандартная настройка логирования. |
+| Weir:ShutdownTimeoutSeconds | Сколько хост ждёт активные запросы при SIGTERM (или Ctrl+C), прежде чем оборвать их. Не задано - дефолт хоста (30 с); в контейнере ставьте не меньше `RequestTimeoutSeconds`, чтобы долгие стриминговые вызовы доживали до конца при остановке пода (и `terminationGracePeriodSeconds` в Deployment не меньше). |
 
 ## Пример (переменные окружения)
 

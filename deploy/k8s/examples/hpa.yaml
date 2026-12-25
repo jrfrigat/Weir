@@ -1,0 +1,42 @@
+# Optional HorizontalPodAutoscaler. It is an example, not part of the kustomization: scale only
+# after sizing the database and memory budgets.
+#
+# Things HPA does not know:
+# - Every replica holds its own connection pool: pool size * replicas must stay under the
+#   database's connection limit (and under MaxConcurrentRequestsPerConnection if a fail-fast
+#   bulkhead is configured).
+# - The memory cache and active response buffers are per pod; the Deployment limits assume the
+#   default budgets. With ResponseCache:Provider=Redis the cached payloads live in Redis instead.
+# - The built-in dashboard shows one pod's metrics. Fleet-wide percentiles come from OTLP.
+# - Scaling reacts in tens of seconds: new pods run startup migrations check and load the catalog.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: weir
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: weir
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 25
+          periodSeconds: 60

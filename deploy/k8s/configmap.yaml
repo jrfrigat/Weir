@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: weir-config
+data:
+  ASPNETCORE_ENVIRONMENT: "Production"
+
+  # Multi-replica (HA): every replica shares one server control plane; SQLite is single-node and
+  # Weir refuses to start with HighAvailability=true on it.
+  Weir__HighAvailability: "true"
+  Weir__ControlPlane__Provider: "Postgres"
+  # How often each replica re-reads endpoints, runtime settings and cache evictions made elsewhere.
+  # Small enough to make edits visible across replicas quickly, large enough to stay off the DB.
+  Weir__ControlPlane__ReloadSeconds: "30"
+
+  # Two surfaces on two ports: 8080 is the endpoint API, 8081 the admin console and dashboard hub.
+  Weir__Ports__DataPlanePort: "8080"
+  Weir__Ports__AdminPort: "8081"
+
+  # Container logs go to stdout as compact JSON for the cluster log pipeline.
+  Weir__Logging__FileEnabled: "false"
+  Weir__Logging__ConsoleEnabled: "true"
+  Weir__Logging__Format: "Json"
+
+  # Long-running procedures: keep the gateway timeout, the drain window and
+  # terminationGracePeriodSeconds in the Deployment aligned (950 >= 900).
+  Weir__DataPlane__RequestTimeoutSeconds: "900"
+  Weir__ShutdownTimeoutSeconds: "950"
+  Weir__DataPlane__MaxRequestBodyBytes: "33554432"
+  # Zero lets requests wait for a pooled connection; a positive value fails fast with 503 instead.
+  Weir__DataPlane__MaxConcurrentRequestsPerConnection: "0"
+
+  # Ingress-nginx runs in its own namespace. Its pod CIDR must be listed so X-Forwarded-* and a
+  # forwarded client certificate are trusted; replace with your cluster's pod/service CIDR.
+  Weir__Network__TrustedProxies__0: "10.244.0.0/16"
+  Weir__Network__ForwardLimit: "1"
+
+  # Shared response cache and rate limiter across replicas. Credentials come from weir-secrets;
+  # an installation without Redis can remove the two lines below and Weir falls back to per-pod
+  # Memory cache and in-memory limiter.
+  Weir__ResponseCache__Provider: "Redis"
+  Weir__ResponseCache__Redis__Namespace: "weir"
+
+  Weir__Admin__Username: "admin"
+  Weir__DataConnections__m2__Provider: "SqlServer"
+
+  # Fleet-wide metrics and traces: point OTLP at your collector (optional).
+  # OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"

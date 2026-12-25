@@ -1,0 +1,56 @@
+# One-shot import of endpoint definitions through the admin API (GitOps / CD step).
+#
+# Prepare the two ConfigMaps first (see deploy/k8s/README.md):
+#   kubectl -n weir create configmap weir-import-script \
+#     --from-file=import-endpoints.sh=deploy/import-endpoints.sh
+#   kubectl -n weir create configmap weir-endpoint-seed \
+#     --from-file=endpoints.json=weir/endpoints.seed.json
+#
+# Import is an idempotent upsert by id or by method + route: endpoints missing from the file are
+# NOT deleted. Every replica picks up the new definitions on its next ReloadSeconds tick.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: weir-endpoint-import
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: weir-endpoint-import
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: import
+          image: curlimages/curl:8.11.1
+          command: ["sh", "/scripts/import-endpoints.sh"]
+          env:
+            - name: ADMIN_URL
+              value: "http://weir-admin:8081"
+            - name: ADMIN_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: weir-config
+                  key: Weir__Admin__Username
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: weir-secrets
+                  key: Weir__Admin__Password
+            - name: SEED_FILE
+              value: /seed/endpoints.json
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+            - name: seed
+              mountPath: /seed
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: weir-import-script
+        - name: seed
+          configMap:
+            name: weir-endpoint-seed

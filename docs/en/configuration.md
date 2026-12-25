@@ -356,6 +356,7 @@ Weir also always sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY
 | ASPNETCORE_URLS | Bind address(es), e.g. `http://+:8080`. |
 | ASPNETCORE_ENVIRONMENT | `Development` / `Production`. Development loads `appsettings.Development.json`. |
 | Logging:LogLevel:* | Standard logging configuration. |
+| Weir:ShutdownTimeoutSeconds | How long the host waits for in-flight requests on SIGTERM (or Ctrl+C) before aborting them. Unset keeps the host default (30 s); in a container set it at least to `RequestTimeoutSeconds` so long streaming calls drain during a pod stop (the Deployment also needs `terminationGracePeriodSeconds` that large). |
 
 ## Example (environment variables)
 
