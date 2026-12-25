@@ -8,6 +8,38 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Kubernetes (`deploy/k8s`, kustomize) and Docker Swarm (`deploy/swarm/docker-stack.yml`) deployment
+  kits for multi-replica operation on a shared PostgreSQL or SQL Server control plane and Redis,
+  with separate data-plane and admin Services, probes, graceful drain, PDB/NetworkPolicy, example
+  HPA and an endpoint-import Job/service built on `deploy/import-endpoints.sh`. Runbooks live in
+  `deploy/k8s/README.md`, `deploy/swarm/README.md` and `docs/en/deployment.md`.
+- Secrets can be read from files: a `*_FILE` environment variable names a file whose contents become
+  the configuration value of the same key (`Weir__Jwt__SigningKey_FILE=/run/secrets/...`) and
+  overrides a plain variable. This is how Docker Swarm secrets and mounted Kubernetes Secret
+  volumes are consumed; values are never logged and unreadable files fail startup.
+- Periodic control-plane refresh (`Weir:ControlPlane:ReloadSeconds`) now re-reads the runtime
+  settings document too, so settings changed on one instance apply on every replica within the
+  interval; the instance that served the PUT applies them immediately.
+- `Weir:ShutdownTimeoutSeconds` configures how long the host drains in-flight requests on SIGTERM,
+  so long streaming calls survive a pod stop when set with a matching termination grace period.
+  The container image runs as the non-root `app` user (uid 1654) with a writable `/app/logs`;
+  releases publish linux/amd64 and linux/arm64 images and CI builds the image on every push/PR.
+
+### Changed
+
+- Bootstrap admin creation is idempotent when several replicas start at once on an empty control
+  plane: losing the insert race re-checks the admin table and continues instead of failing startup.
+- Documentation covers Kubernetes and Docker Swarm deployment, the split between restart-required
+  and runtime-tunable settings, the `*_FILE` secret convention and cross-replica key propagation.
+
+### Performance
+
+- No change on the data-plane hot path: runtime settings stay a lock-free volatile snapshot and the
+  background refresh does one indexed read per tick with a string compare, skipping deserialization
+  and the snapshot swap when the document is unchanged.
+
 ## [4.0.0] - 2026-11-12
 
 ### Changed

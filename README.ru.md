@@ -141,7 +141,7 @@ Content-Type: application/json
 | [Безопасность](docs/ru/security.md) | API-ключи и скоупы, клиентские сертификаты (mTLS) и CORS на каждый ключ, аккаунты админов и JWT |
 | [Конфигурация](docs/ru/configuration.md) | Все настройки и переменные окружения |
 | [Память и большие ответы](docs/ru/memory.md) | Потоковая выдача, лимиты памяти, локальный кэш или Redis, измерения |
-| [Деплой](docs/ru/deployment.md) | Docker-образ и docker-compose |
+| [Деплой](docs/ru/deployment.md) | Docker-образ, docker-compose, Kubernetes и Docker Swarm |
 | [Админка](docs/ru/admin-ui.md) | Дашборд и страницы управления |
 | [План развития](docs/ru/roadmap.md) | Ревью кода, сформировавшее Weir, и вытекающий из него поэтапный план |
 
@@ -163,7 +163,8 @@ docker run -p 8080:8080 -p 8081:8081 \
 # Админка:       http://localhost:8081   (публикуйте этот порт только для себя)
 ```
 
-Тома, compose и высокую доступность см. в [Деплое](docs/ru/deployment.md).
+Тома, compose, Kubernetes (kustomize в `deploy/k8s`), Docker Swarm (`deploy/swarm/docker-stack.yml`)
+и высокую доступность см. в [Деплое](docs/ru/deployment.md).
 
 **NuGet-библиотеки** - нужны, только если вы собираете собственный хост или свой data-plane коннектор
 (большинству достаточно просто запустить образ). Публикуются на NuGet.org с префиксом `FrigaT.Weir.*`

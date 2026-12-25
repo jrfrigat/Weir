@@ -297,6 +297,9 @@ services:
   **Очистить кэш** в админке и `POST /admin/api/cache/purge`): она записывается в control plane ровно
   потому, что иначе не меняет метаданных, которые заметила бы перезагрузка, - так что один вызов через
   балансировщик очищает весь парк.
+- Изменения API-ключей не требуют интервала перезагрузки: ключ, созданный на одном инстансе, сразу
+  работает на остальных (неизвестные хэши не кэшируются), а отозванный или изменённый ключ
+  действует на остальных в пределах 30 с TTL кэша ключей.
 
 ### Cross-instance метрики
 
@@ -307,6 +310,74 @@ services:
 `OTEL_EXPORTER_OTLP_ENDPOINT` и пусть Prometheus / OTLP-бэкенд агрегирует между инстансами (суммирует
 счётчики, объединяет гистограммы для настоящих перцентилей по флоту). В HA-развёртывании этот внешний
 бэкенд - источник истины для cross-instance метрик; per-instance дашборд - удобство для одного узла.
+
+## Kubernetes
+
+В `deploy/k8s` лежит kustomize-развёртывание для multi-replica работы на общей БД control plane
+(PostgreSQL или SQL Server) и Redis: namespace, ServiceAccount, ConfigMap, пример Secret,
+Deployment (3 реплики), отдельные Service для data plane и admin, два nginx Ingress, PDB,
+NetworkPolicy и опциональные примеры (HPA, Job импорта endpoint, патч секретов через `*_FILE`).
+Пошаговый runbook - `deploy/k8s/README.md`; главное:
+
+- **Секреты.** Secret не входит в kustomization, чтобы повторный `kubectl apply -k` не сбросил его
+  на плейсхолдеры. Deployment читает его через `secretKeyRef`; `examples/secret-files.patch.yaml`
+  показывает вариант со смонтированными файлами и `*_FILE`. Строки подключения и ключ JWT в
+  ConfigMap не кладутся.
+- **Настройки.** Restart-required значения (control plane, data connections, JWT, порты, логи,
+  Redis-провайдер, пути плагинов) - переменные окружения из ConfigMap/Secret. Runtime-tunable
+  значения (лимиты, таймауты, сжатие, размеры кэша, retention) живут в документе Settings в
+  control plane и редактируются на экране **Settings** в админке. Каждая реплика перечитывает этот
+  документ на тике `ReloadSeconds` (30 с в ConfigMap), поэтому изменение, сделанное на одном поде,
+  применяется на всех в пределах интервала; под, принявший `PUT`, применяет его сразу.
+- **Endpoint и ключи.** Правки endpoint в админке/API на любой реплике остальные подхватывают в
+  пределах `ReloadSeconds`; очистка кэша изменённых маршрутов идёт тем же тиком. Ключ, созданный на
+  одном поде, работает на остальных сразу (неизвестные хэши не кэшируются); отзыв или изменение
+  ключа действует в пределах 30 с TTL кэша ключей. Для GitOps запускайте
+  `examples/endpoint-import-job.yaml` с `deploy/import-endpoints.sh`: импорт - идемпотентный upsert
+  по id или по method + route и не удаляет endpoint, отсутствующие в файле.
+- **Пробы и drain.** `startupProbe` проверяет `/health/live`; `readinessProbe` - `/health/ready`
+  (control plane и data connections, период 15 с); `livenessProbe` - `/health/live` (без БД).
+  `terminationGracePeriodSeconds` равен 950, `preStop` спит 10 с, а `Weir__ShutdownTimeoutSeconds=950`
+  позволяет активным стриминговым вызовам (до `RequestTimeoutSeconds=900`) доработать при SIGTERM,
+  а не оборваться на 30-секундном дефолте хоста. Контейнер работает от non-root пользователя `app`
+  (uid 1654) с read-only корневой ФС и emptyDir в `/tmp` и `/home/app/.aspnet`.
+- **Ingress и прокси.** Укажите в `Weir:Network:TrustedProxies` pod CIDR ingress-контроллера, чтобы
+  throttle входа, `X-Forwarded-*` и проброшенный клиентский сертификат видели реального вызывающего.
+  Оба Ingress держат proxy read/send таймауты выше самой длинной паузы процедуры, а лимит тела -
+  выше 32 MiB потолка импорта Weir. Admin Ingress включает cookie affinity, потому что у хаба
+  дашборда SignalR нет backplane: negotiate и WebSocket должны попасть на одну реплику. Встроенный
+  дашборд показывает метрики реплики, держащей сокет; общий вид по флоту - через OTLP.
+- **Масштабирование и производительность.** Держите размер пула, умноженный на число реплик, ниже
+  лимита соединений БД; кэш ответов и лимитер общие через Redis (уберите Redis-провайдер и ключи
+  секрета, чтобы работать на per-pod Memory-кэше и in-memory лимитере). `examples/hpa.yaml` -
+  отправная точка, а не обещание: сначала прочитайте комментарии в нем.
+- **Обновление и откат.** Смените тег образа в `kustomization.yaml` (или
+  `kustomize edit set image ghcr.io/jrfrigat/weir=...`) и выполните `kubectl apply -k deploy/k8s`;
+  `maxUnavailable: 0`, `maxSurge: 1` и readiness-проба держат data plane доступным.
+  `kubectl rollout undo deployment/weir` откатывает.
+
+## Docker Swarm
+
+`deploy/swarm/docker-stack.yml` - стек compose v3.8 для `docker stack deploy`; полный runbook -
+`deploy/swarm/README.md`. Главное:
+
+- Сначала создайте внешние секреты через `docker secret create` (ключ JWT, строки подключения
+  control plane и данных, пароль админа, строку подключения Redis). Секреты Swarm - это файлы в
+  `/run/secrets`; Weir читает их через `*_FILE`-переменные из stack-файла (один раз на старте,
+  завершающие переводы строки обрезаются).
+- Через routing mesh опубликован только data plane (8080). Admin-поверхность (8081) остается в
+  attachable overlay-сети `weir_weir`: добирайтесь до неё разовым контейнером или sticky
+  reverse-прокси. Не публикуйте 8081 через mesh без affinity - negotiate и WebSocket SignalR это
+  отдельные соединения, они могут попасть на разные задачи, а дашборд у каждой задачи свой.
+- `update_config` обновляет задачи по одной в режиме `start-first` и откатывает при сбое;
+  `rollback_config` и `docker service rollback` - ручной откат; `stop_grace_period: 950s` вместе с
+  `Weir__ShutdownTimeoutSeconds=950` дают долгим стриминговым вызовам доработать.
+- Изменения endpoint и настроек доходят так же, как в Kubernetes: общий control plane,
+  `ReloadSeconds` для каталога и runtime settings, 30 с TTL кэша ключей для отзывов. Импорт seed -
+  одноразовым сервисом с `deploy/import-endpoints.sh` и `ADMIN_PASSWORD_FILE`, указывающим на
+  swarm secret (команда есть в `deploy/swarm/README.md`).
+- Заметки по производительности совпадают с Kubernetes: пулы соединений на задачу, общие Redis-кэш
+  и лимитер, OTLP для метрик флота.
 
 ## Заметки
 

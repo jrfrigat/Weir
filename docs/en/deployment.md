@@ -294,6 +294,9 @@ Run several instances behind a load balancer:
   purge too (the admin **Purge cache** action and `POST /admin/api/cache/purge`), which is recorded in
   the control plane precisely because it changes no metadata for the reload to notice otherwise - so
   one call through the load balancer purges the fleet.
+- API key changes need no reload interval: a key created on one instance works on the others at
+  once (unknown hashes are not cached), while a revoked or modified key takes effect on the others
+  within the 30 s key cache TTL.
 
 ### Cross-instance metrics
 
@@ -305,6 +308,76 @@ set `OTEL_EXPORTER_OTLP_ENDPOINT` and let Prometheus / the OTLP backend aggregat
 counters, merge histograms for true fleet-wide percentiles). In an HA deployment that external backend is
 the source of truth for cross-instance metrics; the per-instance dashboard is a convenience for a single
 node.
+
+## Kubernetes
+
+`deploy/k8s` holds a kustomize deployment for multi-replica operation on a shared PostgreSQL or SQL
+Server control plane and Redis: namespace, ServiceAccount, ConfigMap, example Secret, Deployment
+(3 replicas), separate data-plane and admin Services, two nginx Ingresses, PDB, NetworkPolicy, plus
+optional examples (HPA, endpoint-import Job, `*_FILE` secret mount patch). `deploy/k8s/README.md` is
+the step-by-step runbook; the essentials:
+
+- **Secrets.** Keep the Secret out of the kustomization so a later `kubectl apply -k` never resets it
+  to placeholder values. The Deployment consumes it through `secretKeyRef`;
+  `examples/secret-files.patch.yaml` shows the mounted-file + `*_FILE` variant. Connection strings
+  and the JWT key never belong in the ConfigMap.
+- **Settings.** Restart-required values (control plane, data connections, JWT, ports, logging, Redis
+  provider, plugin paths) are environment variables from the ConfigMap/Secret. Runtime-tunable values
+  (limits, timeouts, compression, cache sizes, retention) live in the control-plane Settings document
+  and are edited on the admin **Settings** screen. Every replica re-reads that document on the
+  `ReloadSeconds` tick (30 s in the ConfigMap), so a change made on one pod applies on all of them
+  within the interval; the pod that served the `PUT` applies it at once.
+- **Endpoints and keys.** Edit endpoints in the admin UI/API on any replica and the rest pick the
+  change up within `ReloadSeconds`; cache eviction for changed routes rides the same tick. A key
+  created on one pod works on the others immediately (unknown hashes are not cached); a revoked or
+  modified key takes effect within the 30 s key cache TTL. For GitOps, run
+  `examples/endpoint-import-job.yaml` with `deploy/import-endpoints.sh`: import is an idempotent
+  upsert by id or by method + route and never deletes endpoints missing from the file.
+- **Probes and drain.** `startupProbe` checks `/health/live`; `readinessProbe` checks `/health/ready`
+  (control plane and data connections, period 15 s); `livenessProbe` checks `/health/live` (no
+  database). `terminationGracePeriodSeconds` is 950, `preStop` sleeps 10 s and
+  `Weir__ShutdownTimeoutSeconds=950` lets in-flight streaming calls (up to
+  `RequestTimeoutSeconds=900`) finish on SIGTERM instead of being cut at the host's 30 s default.
+  The container runs as the non-root `app` user (uid 1654) with a read-only root filesystem and
+  emptyDir mounts at `/tmp` and `/home/app/.aspnet`.
+- **Ingress and proxies.** List the ingress-controller pod CIDR in `Weir:Network:TrustedProxies` so
+  the sign-in throttle, `X-Forwarded-*` and a forwarded client certificate see the real caller. Both
+  Ingress resources keep proxy read/send timeouts above the longest procedure pause and the body
+  size above Weir's 32 MiB import ceiling. The admin Ingress sets cookie affinity because the
+  SignalR dashboard hub has no backplane: negotiate and the WebSocket must land on the same replica.
+  The built-in dashboard shows the metrics of the replica that owns the socket; use OTLP for a
+  fleet-wide view.
+- **Scaling and performance.** Keep pool size times replicas below the database connection limit;
+  the response cache and rate limiter are shared through Redis (drop the Redis provider and secret
+  keys to run per-pod Memory cache and the in-memory limiter). `examples/hpa.yaml` is a starting
+  point, not a promise - read its comments first.
+- **Update and rollback.** Change the image tag in `kustomization.yaml` (or
+  `kustomize edit set image ghcr.io/jrfrigat/weir=...`) and `kubectl apply -k deploy/k8s`;
+  `maxUnavailable: 0`, `maxSurge: 1` and the readiness probe keep the data plane up.
+  `kubectl rollout undo deployment/weir` rolls back.
+
+## Docker Swarm
+
+`deploy/swarm/docker-stack.yml` is a compose v3.8 stack for `docker stack deploy`; the full runbook
+is `deploy/swarm/README.md`. The essentials:
+
+- Create the external secrets with `docker secret create` first (JWT key, control-plane and data
+  connection strings, admin password, Redis connection string). Swarm secrets are files under
+  `/run/secrets`; Weir reads them through the `*_FILE` variables shown in the stack file (read once
+  at startup, trailing line breaks trimmed).
+- Only the data plane (8080) is published through the routing mesh. The admin surface (8081) stays
+  on the attachable overlay network `weir_weir`: reach it with a one-off container or a sticky
+  reverse proxy. Do not publish 8081 through the mesh without affinity - SignalR negotiate and the
+  WebSocket are separate connections and may land on different tasks, and the dashboard is per task.
+- `update_config` rolls one task at a time with `start-first` and rolls back on failure;
+  `rollback_config` and `docker service rollback` cover manual rollbacks; `stop_grace_period: 950s`
+  plus `Weir__ShutdownTimeoutSeconds=950` drain long streaming calls.
+- Endpoint and settings changes propagate like on Kubernetes: shared control plane, `ReloadSeconds`
+  for the catalog and runtime settings, 30 s key cache TTL for revocations. Import a seed with a
+  one-off service running `deploy/import-endpoints.sh` and `ADMIN_PASSWORD_FILE` pointing at a swarm
+  secret (`deploy/swarm/README.md` has the command).
+- Performance notes mirror Kubernetes: connection pools per task, shared Redis cache and rate
+  limiter, OTLP for fleet-wide metrics.
 
 ## Notes
 

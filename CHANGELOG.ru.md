@@ -8,6 +8,39 @@
 
 ## [Unreleased]
 
+### Добавлено
+
+- Комплекты развёртывания Kubernetes (`deploy/k8s`, kustomize) и Docker Swarm
+  (`deploy/swarm/docker-stack.yml`) для multi-replica работы на общей БД control plane (PostgreSQL или
+  SQL Server) и Redis: отдельные Service для data plane и admin, пробы, graceful drain,
+  PDB/NetworkPolicy, пример HPA и Job/сервис импорта endpoint на `deploy/import-endpoints.sh`.
+  Runbook-и - `deploy/k8s/README.md`, `deploy/swarm/README.md` и `docs/ru/deployment.md`.
+- Секреты можно читать из файлов: переменная окружения `*_FILE` называет файл, содержимое которого
+  становится значением того же ключа конфигурации (`Weir__Jwt__SigningKey_FILE=/run/secrets/...`) и
+  перекрывает обычную переменную. Так передаются Docker Swarm secrets и смонтированные Secret
+  Kubernetes; значения не логируются, нечитаемый файл останавливает старт.
+- Периодическая перезагрузка control plane (`Weir:ControlPlane:ReloadSeconds`) теперь перечитывает и
+  документ runtime-настроек, поэтому изменения settings с одного инстанса применяются на всех
+  репликах в пределах интервала; инстанс, принявший PUT, применяет их сразу.
+- `Weir:ShutdownTimeoutSeconds` задаёт, сколько хост ждёт активные запросы при SIGTERM, чтобы долгие
+  стриминговые вызовы доживали до конца при остановке пода (в паре с соответствующим grace period).
+  Контейнерный образ работает от non-root пользователя `app` (uid 1654) с записываемым `/app/logs`;
+  релизы публикуют образы linux/amd64 и linux/arm64, а CI собирает образ на каждый push/PR.
+
+### Изменено
+
+- Bootstrap-админ создаётся идемпотентно при одновременном старте нескольких реплик на пустой
+  control plane: проигравший гонку вставки перечитывает таблицу админов и продолжает старт вместо
+  падения.
+- Документация описывает развёртывание в Kubernetes и Docker Swarm, разделение restart-required и
+  runtime-tunable настроек, конвенцию секретов `*_FILE` и распространение ключей между репликами.
+
+### Производительность
+
+- Горячий путь data plane не изменился: runtime settings остаются lock-free volatile-снапшотом, а
+  фоновая перезагрузка делает одно индексное чтение на тик со сравнением строки, пропуская
+  десериализацию и подмену снапшота, если документ не изменился.
+
 ## [4.0.0] - 2026-11-12
 
 ### Изменено

@@ -138,7 +138,7 @@ Full docs live in **[docs/](docs/README.md)** (English and Russian):
 | [Security](docs/en/security.md) | API keys and scopes, client certificates (mTLS) and per-key CORS, admin accounts and JWT |
 | [Configuration](docs/en/configuration.md) | Every setting and environment variable |
 | [Memory and large responses](docs/en/memory.md) | Streaming, memory bounds, local cache or Redis, and measurements |
-| [Deployment](docs/en/deployment.md) | Docker image and docker-compose |
+| [Deployment](docs/en/deployment.md) | Docker image, docker-compose, Kubernetes and Docker Swarm |
 | [Admin UI](docs/en/admin-ui.md) | Dashboard and management pages |
 | [Roadmap](docs/en/roadmap.md) | The code review that shaped Weir, and the phased plan from it |
 
@@ -160,7 +160,8 @@ docker run -p 8080:8080 -p 8081:8081 \
 # Admin console:  http://localhost:8081   (publish this one privately)
 ```
 
-See [Deployment](docs/en/deployment.md) for volumes, compose and high-availability.
+See [Deployment](docs/en/deployment.md) for volumes, compose, Kubernetes (kustomize in `deploy/k8s`),
+Docker Swarm (`deploy/swarm/docker-stack.yml`) and high availability.
 
 **NuGet libraries** - reference these only if you build a custom host or your own data-plane connector
 (most users just run the image). Published to NuGet.org under the `FrigaT.Weir.*` prefix (the assemblies
