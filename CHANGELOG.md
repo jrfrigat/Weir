@@ -22,6 +22,12 @@ All notable changes to this project are documented here. The format is based on
 - Periodic control-plane refresh (`Weir:ControlPlane:ReloadSeconds`) now re-reads the runtime
   settings document too, so settings changed on one instance apply on every replica within the
   interval; the instance that served the PUT applies them immediately.
+- FrigaT.Weir.Client streams POST responses as well as GET: `PostStreamEventsAsync` and
+  `PostStreamAsync<T>` read rows as they arrive without `JsonDocument` or buffering the whole body,
+  with source-generated `JsonTypeInfo<T>` overloads for GET and POST, a `WeirStreamEventKind.Truncated`
+  event, and a clear exception when a typed stream is cut by the gateway row cap. Rows are read from a
+  pooled buffer through `Utf8JsonReader.TrySkip` and deserialized from the slice with no per-row copy,
+  and objects in `output` or `messages` are no longer mistaken for rows.
 - `Weir:ShutdownTimeoutSeconds` configures how long the host drains in-flight requests on SIGTERM,
   so long streaming calls survive a pod stop when set with a matching termination grace period.
   The container image runs as the non-root `app` user (uid 1654) with a writable `/app/logs`;

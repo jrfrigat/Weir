@@ -74,13 +74,20 @@ public class WeirClientTests
 
         public HttpRequestMessage? LastRequest { get; private set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(
+        public string? LastBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             LastRequest = request;
+            if (request.Content is not null)
+            {
+                LastBody = await request.Content.ReadAsStringAsync(cancellationToken);
+            }
+
             var content = new StreamContent(new ChunkStream(_chunks, _before));
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         }
     }
 
@@ -488,4 +495,210 @@ public class WeirClientTests
 
         Assert.Empty(events);
     }
+
+    [Fact]
+    public async Task Stream_DoesNotReportObjectsAfterDataAsRows()
+    {
+        // output and messages are written after the data array and can contain objects at the same depth
+        // as a row; only objects inside data are rows.
+        const string Body =
+            """{"data":[[{"ProductId":1,"Name":"Widget","Price":9.99}]],"output":{"a":{"b":{"c":1}}},"messages":[{"x":{"y":1}}],"truncated":false}""";
+        var (client, _) = BuildStreaming([Body]);
+
+        var events = new List<WeirStreamEvent>();
+        await foreach (var item in client.StreamEventsAsync("api/x"))
+        {
+            events.Add(item);
+        }
+
+        Assert.Equal(1, events.Count(item => item.Kind == WeirStreamEventKind.Row));
+        Assert.DoesNotContain(events, item => item.Kind == WeirStreamEventKind.Truncated);
+    }
+
+    [Fact]
+    public async Task PostStream_SendsTheParametersAsJsonAndYieldsRowsWhileTheBodyIsStillOpen()
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (client, handler) = BuildStreaming(
+            [
+                """{"data":[[{"ProductId":1,"Name":"Widget","Price":9.99}]""",
+                """,[{"ProductId":2,"Name":"Gadget","Price":19.5}]]}""",
+            ],
+            (index, _) => index == 1 ? gate.Task : Task.CompletedTask);
+
+        await using var rows = client
+            .PostStreamEventsAsync("api/reports/stream", new { date = new DateOnly(2026, 12, 25) })
+            .GetAsyncEnumerator();
+
+        Assert.True(await rows.MoveNextAsync());
+        Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
+        Assert.Equal("""{"date":"2026-12-25"}""", handler.LastBody);
+        Assert.Equal(WeirStreamEventKind.ResultSetStarted, rows.Current.Kind);
+        Assert.True(await rows.MoveNextAsync());
+        Assert.Equal(WeirStreamEventKind.Row, rows.Current.Kind);
+        Assert.Equal(1, JsonSerializer.Deserialize<Product>(rows.Current.Json.Span, RowOptions)!.ProductId);
+
+        // The row is in hand and the second batch has not been requested: the POST response is open.
+        Assert.False(gate.Task.IsCompleted);
+
+        gate.SetResult();
+        Assert.True(await rows.MoveNextAsync());
+        Assert.Equal(WeirStreamEventKind.ResultSetStarted, rows.Current.Kind);
+        Assert.True(await rows.MoveNextAsync());
+        Assert.Equal(2, JsonSerializer.Deserialize<Product>(rows.Current.Json.Span, RowOptions)!.ProductId);
+        Assert.False(await rows.MoveNextAsync());
+    }
+
+    [Fact]
+    public async Task PostStream_AsTypedRowsReadsEverySet()
+    {
+        var (client, handler) = BuildStreaming([TwoProducts]);
+
+        var names = new List<string>();
+        await foreach (var row in client.PostStreamAsync<Product>("api/products", new { category = 7 }))
+        {
+            names.Add(row.Name);
+        }
+
+        Assert.Equal(TwoProductNames, names);
+        Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
+        Assert.Equal("""{"category":7}""", handler.LastBody);
+    }
+
+    [Fact]
+    public async Task PostStream_ReassemblesARowSplitAcrossReads()
+    {
+        const string Body =
+            """{"data":[[{"ProductId":1,"Name":"Widget","Price":9.99}],[{"ProductId":2,"Name":"Gadget","Price":19.5}]],"truncated":false}""";
+
+        var (client, _) = BuildStreaming([.. Body.Select(character => character.ToString())]);
+
+        var names = new List<string>();
+        await foreach (var row in client.PostStreamAsync<Product>("api/products", new { }))
+        {
+            names.Add(row.Name);
+        }
+
+        Assert.Equal(TwoProductNames, names);
+    }
+
+    [Fact]
+    public async Task Stream_And_PostStream_AcceptSourceGeneratedRowMetadata()
+    {
+        const string Body = """{"data":[[{"id":7,"name":"SourceGen"}]]}""";
+
+        var (getClient, _) = BuildStreaming([Body]);
+        var fromGet = new List<StreamRow>();
+        await foreach (var row in getClient.StreamAsync("api/rows", null, StreamRowJsonContext.Default.StreamRow))
+        {
+            fromGet.Add(row);
+        }
+
+        var (postClient, postHandler) = BuildStreaming([Body]);
+        var fromPost = new List<StreamRow>();
+        await foreach (var row in postClient.PostStreamAsync(
+            "api/rows", new { page = 1 }, StreamRowJsonContext.Default.StreamRow))
+        {
+            fromPost.Add(row);
+        }
+
+        var expected = new StreamRow(7, "SourceGen");
+        Assert.Equal(expected, Assert.Single(fromGet));
+        Assert.Equal(expected, Assert.Single(fromPost));
+        Assert.Equal(HttpMethod.Post, postHandler.LastRequest!.Method);
+    }
+
+    [Fact]
+    public async Task PostStream_EventsExposeTheTruncatedFlagAfterTheRows()
+    {
+        var (client, _) = BuildStreaming(
+        [
+            """{"data":[[{"Id":1,"Name":"A"}]]""",
+            ""","truncated":true,"messages":[]}""",
+        ]);
+
+        var events = new List<WeirStreamEvent>();
+        await foreach (var item in client.PostStreamEventsAsync("api/reports", new { day = "2026-12-25" }))
+        {
+            events.Add(item);
+        }
+
+        Assert.Equal(
+            [WeirStreamEventKind.ResultSetStarted, WeirStreamEventKind.Row, WeirStreamEventKind.Truncated],
+            events.Select(item => item.Kind));
+        Assert.Equal(-1, events[^1].ResultSetIndex);
+        Assert.True(events[^1].Json.IsEmpty);
+    }
+
+    [Fact]
+    public async Task PostStream_TypedThrowsAfterYieldingRowsWhenTruncated()
+    {
+        const string Body = """{"data":[[{"ProductId":1,"Name":"Widget","Price":9.99},{"ProductId":2,"Name":"Gadget","Price":19.5}]],"truncated":true}""";
+        var (client, _) = BuildStreaming([Body]);
+
+        var names = new List<string>();
+        var ex = await Assert.ThrowsAsync<WeirApiException>(async () =>
+        {
+            await foreach (var row in client.PostStreamAsync<Product>("api/reports", new { day = "2026-12-25" }))
+            {
+                names.Add(row.Name);
+            }
+        });
+
+        // The rows that did arrive are handed over first; the exception says the answer is partial.
+        Assert.Equal(TwoProductNames, names);
+        Assert.Contains("truncated", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task PostStream_ReportsProblemJsonBeforeTheFirstRow()
+    {
+        var (client, handler) = Build(
+            """{"title":"Database error","detail":"Invalid column name 'Foo'."}""",
+            HttpStatusCode.BadRequest,
+            "application/problem+json");
+
+        var ex = await Assert.ThrowsAsync<WeirApiException>(async () =>
+        {
+            await foreach (var _ in client.PostStreamEventsAsync("api/reports", new { day = "2026-12-25" }))
+            {
+            }
+        });
+
+        Assert.Equal("Invalid column name 'Foo'.", ex.Message);
+        Assert.Equal(HttpStatusCode.BadRequest, ex.Status);
+        Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
+        Assert.Equal("""{"day":"2026-12-25"}""", handler.LastBody);
+    }
+
+    [Fact]
+    public async Task PostStream_TypedReportsProblemJsonBeforeTheFirstRow()
+    {
+        var (client, _) = Build(
+            """{"title":"Invalid parameters","detail":"The value of parameter 'order_date' is invalid."}""",
+            HttpStatusCode.BadRequest,
+            "application/problem+json");
+
+        var ex = await Assert.ThrowsAsync<WeirApiException>(async () =>
+        {
+            await foreach (var _ in client.PostStreamAsync<Product>("api/reports", new { order_date = "nope" }))
+            {
+            }
+        });
+
+        Assert.Equal("The value of parameter 'order_date' is invalid.", ex.Message);
+        Assert.Equal(HttpStatusCode.BadRequest, ex.Status);
+    }
+}
+
+/// <summary>Row model for the source-generated metadata overload check.</summary>
+/// <param name="Id">Row id.</param>
+/// <param name="Name">Row name.</param>
+internal sealed record StreamRow(int Id, string Name);
+
+/// <summary>Source-generated metadata for <see cref="StreamRow"/>, case-insensitive like SQL column matching.</summary>
+[System.Text.Json.Serialization.JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[System.Text.Json.Serialization.JsonSerializable(typeof(StreamRow))]
+internal sealed partial class StreamRowJsonContext : System.Text.Json.Serialization.JsonSerializerContext
+{
 }

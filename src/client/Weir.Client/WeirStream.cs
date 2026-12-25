@@ -12,6 +12,12 @@ public enum WeirStreamEventKind
 
     /// <summary>A row has been read in full; <see cref="WeirStreamEvent.Json"/> holds its raw object.</summary>
     Row,
+
+    /// <summary>
+    /// The gateway's row cap cut the response short (<c>truncated: true</c>). Emitted after the rows of
+    /// the data array; the rows already delivered are a partial answer, not the whole result.
+    /// </summary>
+    Truncated,
 }
 
 /// <summary>
@@ -42,10 +48,12 @@ public readonly struct WeirStreamEvent
 
     /// <summary>
     /// Zero-based index of the result set this belongs to. A streaming procedure that sends batches
-    /// produces one index per batch.
+    /// produces one index per batch; <see cref="WeirStreamEventKind.Truncated"/> carries -1.
     /// </summary>
     public int ResultSetIndex { get; }
 
-    /// <summary>The row's raw JSON object, for <see cref="WeirStreamEventKind.Row"/>; empty otherwise.</summary>
+    /// <summary>
+    /// The row's raw JSON object, for <see cref="WeirStreamEventKind.Row"/>; empty for the other kinds.
+    /// </summary>
     public ReadOnlyMemory<byte> Json { get; }
 }

@@ -85,11 +85,14 @@ answer, not the end of the data - treat it as one.
 ## Streaming a response
 
 An endpoint the gateway streams (delivery mode `Stream`) writes its rows as the procedure produces them.
-`StreamEventsAsync` hands each one over the moment its bytes are complete, so a caller can show data while
-the request is still running; `StreamAsync<T>` is the same thing as typed rows.
+Streaming works for GET endpoints (parameters in the query string) and POST endpoints (parameters in the
+flat JSON body): `StreamEventsAsync` and `PostStreamEventsAsync` hand each row over the moment its bytes
+are complete, and `StreamAsync<T>`/`PostStreamAsync<T>` are the same thing as typed rows. Rows are parsed
+from a pooled buffer as they arrive - no `JsonDocument`, no full-response buffering - so memory stays flat
+while the response is still being written.
 
 ```csharp
-await foreach (var item in client.StreamEventsAsync("api/reports/stream", new { year = 2026 }))
+await foreach (var item in client.PostStreamEventsAsync("api/reports/daily", new { day = new DateOnly(2026, 12, 25) }))
 {
     if (item.Kind == WeirStreamEventKind.ResultSetStarted)
     {
@@ -97,7 +100,10 @@ await foreach (var item in client.StreamEventsAsync("api/reports/stream", new { 
         continue;
     }
 
-    Console.WriteLine(JsonSerializer.Deserialize<Line>(item.Json.Span));
+    if (item.Kind == WeirStreamEventKind.Row)
+    {
+        Console.WriteLine(JsonSerializer.Deserialize<Line>(item.Json.Span));
+    }
 }
 ```
 
@@ -107,7 +113,14 @@ a procedure that sends its rows in batches produces one set per batch; `ResultSe
 a batch that has no rows, so a boundary is never missed.
 
 ```csharp
+// GET with query parameters, typed rows.
 await foreach (var line in client.StreamAsync<Line>("api/reports/stream", new { year = 2026 }))
+{
+    Console.WriteLine(line.Amount);
+}
+
+// POST with a flat JSON body, typed rows.
+await foreach (var line in client.PostStreamAsync<Line>("api/reports/daily", new { day = new DateOnly(2026, 12, 25) }))
 {
     Console.WriteLine(line.Amount);
 }
@@ -116,6 +129,33 @@ await foreach (var line in client.StreamAsync<Line>("api/reports/stream", new { 
 Only `data` is streamed. `output`, `returnValue` and `rowsAffected` are written after the result sets and
 are not reported here - a caller that needs them uses the buffered methods. Against an endpoint that does
 not stream, the same rows arrive at once, at the end.
+
+`weir` enforces a row cap (`MaxRows`) and sets `"truncated": true` when it cut the response short. The
+event stream reports that as a final `WeirStreamEventKind.Truncated` event after the rows. The typed
+methods cannot carry a flag, so after yielding the rows received so far they throw `WeirApiException`
+saying the answer is partial: use the events overload when a partial result is acceptable.
+
+### Source-generated row metadata
+
+The typed GET and POST overloads have variants that take a `JsonTypeInfo<T>` from a
+`JsonSerializerContext`. They deserialize each row straight from the parser's buffer slice, with no
+reflection and no intermediate byte array, and are safe under trimming and AOT (for example in a Blazor
+WebAssembly app). SQL column names are matched without regard to case, so set
+`PropertyNameCaseInsensitive = true` on the context:
+
+```csharp
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(Line))]
+internal partial class ReportJsonContext : JsonSerializerContext
+{
+}
+
+await foreach (var line in client.PostStreamAsync(
+    "api/reports/daily", new { day = new DateOnly(2026, 12, 25) }, ReportJsonContext.Default.Line))
+{
+    Console.WriteLine(line.Amount);
+}
+```
 
 ## Dictionary endpoints
 

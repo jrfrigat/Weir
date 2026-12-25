@@ -22,6 +22,12 @@
 - Периодическая перезагрузка control plane (`Weir:ControlPlane:ReloadSeconds`) теперь перечитывает и
   документ runtime-настроек, поэтому изменения settings с одного инстанса применяются на всех
   репликах в пределах интервала; инстанс, принявший PUT, применяет их сразу.
+- FrigaT.Weir.Client стримит и POST-ответы, а не только GET: `PostStreamEventsAsync` и
+  `PostStreamAsync<T>` читают строки по мере прихода без `JsonDocument` и буферизации всего ответа,
+  overloads с source-generated `JsonTypeInfo<T>` для GET и POST, событие `WeirStreamEventKind.Truncated`
+  и понятное исключение, когда типизированный поток обрезан лимитом строк шлюза. Строки читаются из
+  буфера из пула через `Utf8JsonReader.TrySkip` и десериализуются из среза без копии на строку, а
+  объекты в `output` и `messages` больше не принимаются за строки.
 - `Weir:ShutdownTimeoutSeconds` задаёт, сколько хост ждёт активные запросы при SIGTERM, чтобы долгие
   стриминговые вызовы доживали до конца при остановке пода (в паре с соответствующим grace period).
   Контейнерный образ работает от non-root пользователя `app` (uid 1654) с записываемым `/app/logs`;

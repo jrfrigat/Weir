@@ -85,12 +85,14 @@ var stamp  = result.OutputValue<DateTime>("generatedAt");
 ## Потоковая передача ответа
 
 Эндпоинт, который шлюз отдаёт потоком (delivery mode `Stream`), пишет строки по мере того, как их
-выдаёт процедура. `StreamEventsAsync` отдаёт каждую строку в момент, когда её байты долились, так что
-вызывающий может показывать данные, пока запрос ещё выполняется; `StreamAsync<T>` - то же самое
-типизированными строками.
+выдаёт процедура. Потоковое чтение работает и для GET (параметры в query-строке), и для POST (параметры
+в плоском JSON-теле): `StreamEventsAsync` и `PostStreamEventsAsync` отдают каждую строку в момент, когда
+её байты долились, а `StreamAsync<T>`/`PostStreamAsync<T>` - то же самое типизированными строками.
+Строки разбираются из буфера из пула по мере прихода, без `JsonDocument` и без буферизации всего
+ответа, поэтому память не растёт с размером ответа, пока он ещё пишется.
 
 ```csharp
-await foreach (var item in client.StreamEventsAsync("api/reports/stream", new { year = 2026 }))
+await foreach (var item in client.PostStreamEventsAsync("api/reports/daily", new { day = new DateOnly(2026, 12, 25) }))
 {
     if (item.Kind == WeirStreamEventKind.ResultSetStarted)
     {
@@ -98,7 +100,10 @@ await foreach (var item in client.StreamEventsAsync("api/reports/stream", new { 
         continue;
     }
 
-    Console.WriteLine(JsonSerializer.Deserialize<Line>(item.Json.Span));
+    if (item.Kind == WeirStreamEventKind.Row)
+    {
+        Console.WriteLine(JsonSerializer.Deserialize<Line>(item.Json.Span));
+    }
 }
 ```
 
@@ -108,7 +113,14 @@ await foreach (var item in client.StreamEventsAsync("api/reports/stream", new { 
 пачки без строк, поэтому граница не теряется.
 
 ```csharp
+// GET с параметрами в query, типизированные строки.
 await foreach (var line in client.StreamAsync<Line>("api/reports/stream", new { year = 2026 }))
+{
+    Console.WriteLine(line.Amount);
+}
+
+// POST с плоским JSON-телом, типизированные строки.
+await foreach (var line in client.PostStreamAsync<Line>("api/reports/daily", new { day = new DateOnly(2026, 12, 25) }))
 {
     Console.WriteLine(line.Amount);
 }
@@ -117,6 +129,32 @@ await foreach (var line in client.StreamAsync<Line>("api/reports/stream", new { 
 Потоком идёт только `data`. `output`, `returnValue` и `rowsAffected` пишутся после наборов и здесь не
 сообщаются - кому они нужны, тот берёт буферизующие методы. Против эндпоинта, который не стримит, те же
 строки придут сразу, в конце.
+
+Шлюз ограничивает число строк (`MaxRows`) и ставит `"truncated": true`, когда ответ обрезан. Поток
+событий сообщает об этом последним событием `WeirStreamEventKind.Truncated` после строк. Типизированные
+методы флаг отдать не могут, поэтому после выдачи уже полученных строк бросают `WeirApiException` с
+сообщением о частичном ответе: если частичный результат приемлем, используйте событийный overload.
+
+### Метаданные строк из source-gen
+
+У типизированных GET- и POST-overload есть варианты с `JsonTypeInfo<T>` из `JsonSerializerContext`.
+Они десериализуют каждую строку прямо из среза буфера парсера, без рефлексии и без промежуточного
+массива байтов, и безопасны при trimming и AOT (например, в Blazor WebAssembly). Имена SQL-колонок
+сопоставляются без учёта регистра, поэтому включите в контексте `PropertyNameCaseInsensitive = true`:
+
+```csharp
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(Line))]
+internal partial class ReportJsonContext : JsonSerializerContext
+{
+}
+
+await foreach (var line in client.PostStreamAsync(
+    "api/reports/daily", new { day = new DateOnly(2026, 12, 25) }, ReportJsonContext.Default.Line))
+{
+    Console.WriteLine(line.Amount);
+}
+```
 
 ## Эндпоинты-справочники
 

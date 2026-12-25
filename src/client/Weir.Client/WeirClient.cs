@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Weir.Client;
 
@@ -375,12 +376,50 @@ public sealed class WeirClient
     /// <exception cref="WeirApiException">
     /// The call failed, or the body ended inside a value. The message is fit to show.
     /// </exception>
-    public async IAsyncEnumerable<WeirStreamEvent> StreamEventsAsync(
+    public IAsyncEnumerable<WeirStreamEvent> StreamEventsAsync(
         string route,
         object? query = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        StreamEventsCoreAsync(HttpMethod.Get, route, query, parametersInBody: false, cancellationToken);
+
+    /// <summary>
+    /// Calls a POST endpoint and reads its rows as they arrive, instead of waiting for the whole body.
+    /// The parameters travel in the flat JSON request body, exactly as in <see cref="PostAsync"/>.
+    /// <para>
+    /// Only <c>data</c> is reported: <c>output</c>, <c>returnValue</c> and <c>rowsAffected</c> are written
+    /// after the result sets, so a caller that needs them uses the buffered methods instead. A
+    /// <c>truncated: true</c> envelope is reported as a final <see cref="WeirStreamEventKind.Truncated"/>
+    /// event after the rows.
+    /// </para>
+    /// </summary>
+    /// <param name="route">Route relative to the gateway, e.g. <c>api/reports/stream</c>.</param>
+    /// <param name="body">Parameters as an object or dictionary; may be null.</param>
+    /// <param name="cancellationToken">Cancellation token; cancelling stops the read and closes the response.</param>
+    /// <returns>The rows and result-set boundaries, in the order the gateway wrote them.</returns>
+    /// <exception cref="WeirApiException">
+    /// The call failed, or the body ended inside a value. The message is fit to show.
+    /// </exception>
+    public IAsyncEnumerable<WeirStreamEvent> PostStreamEventsAsync(
+        string route,
+        object? body = null,
+        CancellationToken cancellationToken = default) =>
+        StreamEventsCoreAsync(HttpMethod.Post, route, body, parametersInBody: true, cancellationToken);
+
+    /// <summary>Sends a streaming request and hands over the events each read completes.</summary>
+    /// <param name="method">The HTTP method.</param>
+    /// <param name="route">Route relative to the gateway.</param>
+    /// <param name="parameters">Query parameters or the JSON body, depending on <paramref name="parametersInBody"/>.</param>
+    /// <param name="parametersInBody">True to send <paramref name="parameters"/> as the JSON request body.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The streamed events.</returns>
+    private async IAsyncEnumerable<WeirStreamEvent> StreamEventsCoreAsync(
+        HttpMethod method,
+        string route,
+        object? parameters,
+        bool parametersInBody,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, BuildUrl(route, query));
+        using var request = CreateStreamingRequest(method, route, parameters, parametersInBody);
         using var response = await _http
             .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
@@ -392,17 +431,17 @@ public sealed class WeirClient
 
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var parser = new EnvelopeStreamParser();
-        var buffer = new byte[16 * 1024];
+        var sink = new StreamEventSink();
 
         while (true)
         {
+            sink.Events.Clear();
             bool done;
-            List<WeirStreamEvent> events;
             try
             {
                 // A value cannot be yielded from inside a try that has a catch, so the read and the parsing
                 // happen here and the events are handed over just below.
-                (done, events) = await ReadChunkAsync(body, parser, buffer, cancellationToken).ConfigureAwait(false);
+                done = await parser.ReadAsync(body, sink, cancellationToken).ConfigureAwait(false);
             }
             catch (JsonException ex)
             {
@@ -414,7 +453,7 @@ public sealed class WeirClient
                 throw new WeirApiException("The streamed response ended before the last row arrived.", ex);
             }
 
-            foreach (var item in events)
+            foreach (var item in sink.Events)
             {
                 yield return item;
             }
@@ -437,35 +476,166 @@ public sealed class WeirClient
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The typed rows, in the order the gateway wrote them.</returns>
     /// <exception cref="WeirApiException">The call failed, or the body ended inside a value.</exception>
-    public async IAsyncEnumerable<T> StreamAsync<T>(
+    public IAsyncEnumerable<T> StreamAsync<T>(
         string route,
         object? query = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        StreamTypedCoreAsync<T>(HttpMethod.Get, route, query, parametersInBody: false, typeInfo: null, cancellationToken);
+
+    /// <summary>
+    /// Calls a GET endpoint and reads its rows as they arrive, as typed rows deserialized with
+    /// source-generated metadata. This overload needs no reflection and is safe under trimming and AOT;
+    /// configure the context with <c>PropertyNameCaseInsensitive = true</c> so SQL column casing does not
+    /// have to match the model property casing.
+    /// </summary>
+    /// <typeparam name="T">The row model.</typeparam>
+    /// <param name="route">Route relative to the gateway.</param>
+    /// <param name="query">Parameters as an object or dictionary; null members are left out.</param>
+    /// <param name="typeInfo">The row metadata from a <see cref="System.Text.Json.Serialization.JsonSerializerContext"/>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The typed rows, in the order the gateway wrote them.</returns>
+    /// <exception cref="WeirApiException">
+    /// The call failed, the body ended inside a value, or the gateway truncated the response.
+    /// </exception>
+    public IAsyncEnumerable<T> StreamAsync<T>(
+        string route,
+        object? query,
+        JsonTypeInfo<T> typeInfo,
+        CancellationToken cancellationToken = default)
     {
-        await foreach (var item in StreamEventsAsync(route, query, cancellationToken).ConfigureAwait(false))
+        ArgumentNullException.ThrowIfNull(typeInfo);
+        return StreamTypedCoreAsync(HttpMethod.Get, route, query, parametersInBody: false, typeInfo, cancellationToken);
+    }
+
+    /// <summary>
+    /// Calls a POST endpoint and reads its rows as they arrive, as typed rows. Result-set boundaries are
+    /// not reported - every row of every set is yielded in order; use <see cref="PostStreamEventsAsync"/>
+    /// to see where one set ends and the next begins or to inspect a truncated answer.
+    /// <para>
+    /// A <c>truncated: true</c> response yields the rows received so far and then throws
+    /// <see cref="WeirApiException"/>: a partial answer must not be mistaken for the whole result.
+    /// </para>
+    /// </summary>
+    /// <typeparam name="T">The row model; its property names must match the SQL column names.</typeparam>
+    /// <param name="route">Route relative to the gateway.</param>
+    /// <param name="body">Parameters as an object or dictionary; may be null.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The typed rows, in the order the gateway wrote them.</returns>
+    /// <exception cref="WeirApiException">
+    /// The call failed, the body ended inside a value, or the gateway truncated the response.
+    /// </exception>
+    public IAsyncEnumerable<T> PostStreamAsync<T>(
+        string route,
+        object? body = null,
+        CancellationToken cancellationToken = default) =>
+        StreamTypedCoreAsync<T>(HttpMethod.Post, route, body, parametersInBody: true, typeInfo: null, cancellationToken);
+
+    /// <summary>
+    /// Calls a POST endpoint and reads its rows as they arrive, deserialized with source-generated
+    /// metadata. This overload needs no reflection and is safe under trimming and AOT; configure the
+    /// context with <c>PropertyNameCaseInsensitive = true</c> so SQL column casing does not have to match
+    /// the model property casing.
+    /// </summary>
+    /// <typeparam name="T">The row model.</typeparam>
+    /// <param name="route">Route relative to the gateway.</param>
+    /// <param name="body">Parameters as an object or dictionary; may be null.</param>
+    /// <param name="typeInfo">The row metadata from a <see cref="System.Text.Json.Serialization.JsonSerializerContext"/>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The typed rows, in the order the gateway wrote them.</returns>
+    /// <exception cref="WeirApiException">
+    /// The call failed, the body ended inside a value, or the gateway truncated the response.
+    /// </exception>
+    public IAsyncEnumerable<T> PostStreamAsync<T>(
+        string route,
+        object? body,
+        JsonTypeInfo<T> typeInfo,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(typeInfo);
+        return StreamTypedCoreAsync(HttpMethod.Post, route, body, parametersInBody: true, typeInfo, cancellationToken);
+    }
+
+    /// <summary>
+    /// Sends a streaming request and yields each row already deserialized into <typeparamref name="T"/>.
+    /// Rows are deserialized straight from the parser's buffer slice, with no per-row byte array copy.
+    /// </summary>
+    /// <typeparam name="T">The row model.</typeparam>
+    /// <param name="method">The HTTP method.</param>
+    /// <param name="route">Route relative to the gateway.</param>
+    /// <param name="parameters">Query parameters or the JSON body, depending on <paramref name="parametersInBody"/>.</param>
+    /// <param name="parametersInBody">True to send <paramref name="parameters"/> as the JSON request body.</param>
+    /// <param name="typeInfo">Source-generated row metadata, or null to use the shared reflection options.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The typed rows.</returns>
+    private async IAsyncEnumerable<T> StreamTypedCoreAsync<T>(
+        HttpMethod method,
+        string route,
+        object? parameters,
+        bool parametersInBody,
+        JsonTypeInfo<T>? typeInfo,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using var request = CreateStreamingRequest(method, route, parameters, parametersInBody);
+        using var response = await _http
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!response.IsSuccessStatusCode)
         {
-            if (item.Kind == WeirStreamEventKind.Row &&
-                JsonSerializer.Deserialize<T>(item.Json.Span, WeirResultExtensions.RowOptions) is { } row)
+            throw await ToExceptionAsync(response, cancellationToken).ConfigureAwait(false);
+        }
+
+        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var parser = new EnvelopeStreamParser();
+        var sink = typeInfo is not null ? new TypedRowSink<T>(typeInfo) : new TypedRowSink<T>();
+
+        while (true)
+        {
+            sink.Rows.Clear();
+            bool done;
+            try
+            {
+                done = await parser.ReadAsync(body, sink, cancellationToken).ConfigureAwait(false);
+            }
+            catch (JsonException ex)
+            {
+                throw new WeirApiException(
+                    "The streamed response ended inside a value: it was truncated, or is not a Weir envelope.", ex);
+            }
+            catch (IOException ex)
+            {
+                throw new WeirApiException("The streamed response ended before the last row arrived.", ex);
+            }
+
+            foreach (var row in sink.Rows)
             {
                 yield return row;
+            }
+
+            if (done)
+            {
+                if (sink.IsTruncated)
+                {
+                    throw new WeirApiException(
+                        "The gateway truncated the streamed response at its row limit; the rows already received are partial.");
+                }
+
+                yield break;
             }
         }
     }
 
-    /// <summary>Reads the next chunk of the body and feeds it to the parser.</summary>
-    /// <param name="body">The response body.</param>
-    /// <param name="parser">The parser to feed.</param>
-    /// <param name="buffer">The read buffer to reuse.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Whether the body ended, and the events this chunk completed.</returns>
-    private static async Task<(bool Done, List<WeirStreamEvent> Events)> ReadChunkAsync(
-        Stream body, EnvelopeStreamParser parser, byte[] buffer, CancellationToken cancellationToken)
-    {
-        var read = await body.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-        return read > 0
-            ? (false, parser.Feed(buffer.AsSpan(0, read), isFinal: false))
-            : (true, parser.Feed(ReadOnlySpan<byte>.Empty, isFinal: true));
-    }
+    /// <summary>Builds a streaming request: query parameters for GET, a JSON body for the rest.</summary>
+    /// <param name="method">The HTTP method.</param>
+    /// <param name="route">Route relative to the gateway.</param>
+    /// <param name="parameters">Query parameters or the JSON body.</param>
+    /// <param name="parametersInBody">True to send <paramref name="parameters"/> as the JSON request body.</param>
+    /// <returns>The request message; the caller owns it.</returns>
+    private static HttpRequestMessage CreateStreamingRequest(
+        HttpMethod method, string route, object? parameters, bool parametersInBody) =>
+        parametersInBody
+            ? BuildBodyRequest(method, route, parameters)
+            : new HttpRequestMessage(method, BuildUrl(route, parameters));
 
     // ===== Plumbing ===============================================================================
 
@@ -473,14 +643,25 @@ public sealed class WeirClient
     private async Task<WeirResult> SendAsync(
         HttpMethod method, string route, object? body, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(method, route);
+        using var request = BuildBodyRequest(method, route, body);
+        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        return await ReadAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Builds a request whose parameters travel as a flat JSON body, omitting nulls.</summary>
+    /// <param name="method">The HTTP method.</param>
+    /// <param name="route">Route relative to the gateway.</param>
+    /// <param name="body">Parameters as an object or dictionary; may be null.</param>
+    /// <returns>The request message; the caller owns it.</returns>
+    private static HttpRequestMessage BuildBodyRequest(HttpMethod method, string route, object? body)
+    {
+        var request = new HttpRequestMessage(method, route);
         if (body is not null)
         {
             request.Content = JsonContent.Create(body, body.GetType(), options: BodyOptions);
         }
 
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        return await ReadAsync(response, cancellationToken).ConfigureAwait(false);
+        return request;
     }
 
     /// <summary>Builds "route?key=value&amp;..." from an object or dictionary, leaving nulls out.</summary>
