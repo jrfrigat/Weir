@@ -317,7 +317,20 @@ services:
 (PostgreSQL или SQL Server) и Redis: namespace, ServiceAccount, ConfigMap, пример Secret,
 Deployment (3 реплики), отдельные Service для data plane и admin, два nginx Ingress, PDB,
 NetworkPolicy и опциональные примеры (HPA, Job импорта endpoint, патч секретов через `*_FILE`).
-Пошаговый runbook - `deploy/k8s/README.md`; главное:
+Пошаговый runbook - [`deploy/k8s/README.ru.md`](../../deploy/k8s/README.ru.md) (English:
+[`deploy/k8s/README.md`](../../deploy/k8s/README.md)); главное:
+
+```sh
+kubectl apply -k deploy/k8s
+kubectl -n weir apply -f deploy/k8s/secret.example.yaml   # после правки копии
+kubectl -n weir port-forward svc/weir-admin 8081:8081     # админка на http://localhost:8081
+
+# GitOps-импорт endpoint: создайте два ConfigMap (deploy/k8s/README.ru.md), затем запустите Job.
+kubectl -n weir create configmap weir-import-script --from-file=import-endpoints.sh=deploy/import-endpoints.sh
+kubectl -n weir create configmap weir-endpoint-seed --from-file=endpoints.json=weir/endpoints.seed.json
+kubectl apply -f deploy/k8s/examples/endpoint-import-job.yaml
+```
+
 
 - **Секреты.** Secret не входит в kustomization, чтобы повторный `kubectl apply -k` не сбросил его
   на плейсхолдеры. Deployment читает его через `secretKeyRef`; `examples/secret-files.patch.yaml`
@@ -359,7 +372,17 @@ NetworkPolicy и опциональные примеры (HPA, Job импорт�
 ## Docker Swarm
 
 `deploy/swarm/docker-stack.yml` - стек compose v3.8 для `docker stack deploy`; полный runbook -
-`deploy/swarm/README.md`. Главное:
+[`deploy/swarm/README.ru.md`](../../deploy/swarm/README.ru.md) (English:
+[`deploy/swarm/README.md`](../../deploy/swarm/README.md)). Главное:
+
+```sh
+printf '%s' 'replace-with-a-stable-secret-of-at-least-32-characters' | docker secret create weir_jwt_signing_key -
+# ... остальные секреты (control plane, m2, пароль админа, Redis) перечислены в runbook
+docker stack deploy -c deploy/swarm/docker-stack.yml weir
+docker stack services weir
+docker run --rm --network weir_weir curlimages/curl:8.11.1 -fsS http://weir:8081/health/ready
+```
+
 
 - Сначала создайте внешние секреты через `docker secret create` (ключ JWT, строки подключения
   control plane и данных, пароль админа, строку подключения Redis). Секреты Swarm - это файлы в

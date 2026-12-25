@@ -315,7 +315,20 @@ node.
 Server control plane and Redis: namespace, ServiceAccount, ConfigMap, example Secret, Deployment
 (3 replicas), separate data-plane and admin Services, two nginx Ingresses, PDB, NetworkPolicy, plus
 optional examples (HPA, endpoint-import Job, `*_FILE` secret mount patch). `deploy/k8s/README.md` is
-the step-by-step runbook; the essentials:
+the step-by-step runbook (Russian: [`deploy/k8s/README.ru.md`](../../deploy/k8s/README.ru.md)); the
+essentials:
+
+```sh
+kubectl apply -k deploy/k8s
+kubectl -n weir apply -f deploy/k8s/secret.example.yaml   # after editing a copy
+kubectl -n weir port-forward svc/weir-admin 8081:8081     # admin UI at http://localhost:8081
+
+# GitOps endpoint import: create the two ConfigMaps (deploy/k8s/README.md), then run the Job.
+kubectl -n weir create configmap weir-import-script --from-file=import-endpoints.sh=deploy/import-endpoints.sh
+kubectl -n weir create configmap weir-endpoint-seed --from-file=endpoints.json=weir/endpoints.seed.json
+kubectl apply -f deploy/k8s/examples/endpoint-import-job.yaml
+```
+
 
 - **Secrets.** Keep the Secret out of the kustomization so a later `kubectl apply -k` never resets it
   to placeholder values. The Deployment consumes it through `secretKeyRef`;
@@ -359,7 +372,17 @@ the step-by-step runbook; the essentials:
 ## Docker Swarm
 
 `deploy/swarm/docker-stack.yml` is a compose v3.8 stack for `docker stack deploy`; the full runbook
-is `deploy/swarm/README.md`. The essentials:
+is `deploy/swarm/README.md` (Russian: [`deploy/swarm/README.ru.md`](../../deploy/swarm/README.ru.md)).
+The essentials:
+
+```sh
+printf '%s' 'replace-with-a-stable-secret-of-at-least-32-characters' | docker secret create weir_jwt_signing_key -
+# ... the remaining secrets (control plane, m2, admin password, Redis) are listed in the runbook
+docker stack deploy -c deploy/swarm/docker-stack.yml weir
+docker stack services weir
+docker run --rm --network weir_weir curlimages/curl:8.11.1 -fsS http://weir:8081/health/ready
+```
+
 
 - Create the external secrets with `docker secret create` first (JWT key, control-plane and data
   connection strings, admin password, Redis connection string). Swarm secrets are files under

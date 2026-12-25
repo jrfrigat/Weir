@@ -1,5 +1,7 @@
 # Weir on Docker Swarm
 
+> [Русский](README.ru.md)
+
 Multi-replica (HA) Weir stack on a shared PostgreSQL control plane and Redis. The stack publishes
 only the endpoint API on port 8080; the admin surface on 8081 stays on the overlay network.
 
@@ -39,6 +41,19 @@ The stack creates the attachable overlay network `weir_weir`. Port 8080 is publi
 swarm node. `update_config` rolls one task at a time with `start-first` and rolls back on failure.
 `stop_grace_period: 950s` and `Weir__ShutdownTimeoutSeconds: "950"` let a stopped task drain
 in-flight streaming calls instead of cutting them at Swarm's 10 s default.
+
+```sh
+# Health through the published data-plane port on any swarm node.
+curl -fsS http://127.0.0.1:8080/health/live
+curl -fsS http://127.0.0.1:8080/health/ready
+
+# Admin health over the overlay network (8081 is not published).
+docker run --rm --network weir_weir curlimages/curl:8.11.1 -fsS http://weir:8081/health/ready
+```
+
+`/health/live` checks the process. `/health/ready` is HTTP 503 `Unhealthy` when the control-plane
+database is unreachable and HTTP 200 with a `Degraded` body when a data connection is unreachable
+(Weir itself stays up and healthy).
 
 ## 3. Reach the admin surface
 
@@ -95,7 +110,32 @@ docker service update --image ghcr.io/jrfrigat/weir:4.0.1 weir_weir
 docker service rollback weir_weir
 ```
 
-## 6. Performance notes
+## 6. Troubleshooting
+
+- **A task keeps restarting or is rejected**: `docker service ps weir_weir` shows the exit reason and
+  `docker service logs --tail 100 weir_weir` shows the startup log. The usual cause is a missing or
+  misnamed secret (`docker secret ls`; the files must be at `/run/secrets/<name>` exactly as the
+  `*_FILE` variables name them) or a missing/too-short JWT signing key.
+- **Healthcheck failing**: run the same check by hand against the published port or the overlay
+  (`curl -fsS http://127.0.0.1:8080/health/live` or the overlay curl command above) and read
+  `docker service logs weir_weir`; `/health/ready` returning `Degraded` with HTTP 200 means a data
+  connection is unreachable while Weir itself is up.
+- **Port 8080 does not answer from another node**: the routing mesh needs the swarm ports open between
+  nodes (TCP/UDP 7946, UDP 4789 and the published port); check `docker service ps` that tasks are
+  running on the expected nodes.
+- **`http://weir:8081` is unreachable from outside the cluster**: that is deliberate - the admin port
+  is not published. Use a one-off container on the `weir_weir` network or a sticky reverse proxy in
+  the same network; publishing 8081 through the mesh without affinity breaks the SignalR dashboard
+  hub.
+- **Sign-in throttle behaves as shared or forwarded client certificates are ignored**: set
+  `Weir__Network__TrustedProxies__0` in `docker-stack.yml` to the network your reverse proxy reaches
+  the tasks from, then redeploy the stack.
+- **Import service fails**: `docker service logs weir-endpoint-import`; a 401 means the
+  `weir_admin_password` secret does not match the admin account, and a missing config means
+  `weir_import_script` or `weir_endpoint_seed` was not created. Remove the service and create it
+  again after fixing (`docker service rm weir-endpoint-import`).
+
+## 7. Performance notes
 
 - Scale with `docker service scale weir_weir=5`; remember each task has its own connection pool -
   pool size times tasks must stay below the database connection limit.
