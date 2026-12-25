@@ -11,32 +11,28 @@
    region. A single fixed theme (Visual Studio 2026 geometry, Command Center palette) - no switcher.
    The signed-in user's name on the right is a menu: Account / Sign out. *@
 <FlareLayout>
-    @* A 43px nav bar (the Command Center design's 50px, tightened). Height is a first-class parameter and
-       Flare writes it to --flare-layout-appbar-height, which the shell's grid row reads; the bar keeps its
-       bottom border by default, so the only thing left here is lifting its surface above the canvas, via
-       the dedicated --flare-layout-appbar-bg token. *@
-    <FlareLayoutAppBar Height="43px" Style="--flare-layout-appbar-bg:var(--flare-color-surface-container-low);">
-        <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.Medium" Style="width:100%;min-width:0;height:100%;">
+    @* A 43px nav bar; Flare writes Height to --flare-layout-appbar-height. The bar surface comes from the
+       Command Center theme's layout token, AppBarBg. *@
+    <FlareLayoutAppBar Height="43px">
+        <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.Medium" Width="100%" MinWidth="0" Height="100%">
             <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall">
                 <WeirMark Size="1.6rem" />
-                <FlareText Element="span" Typo="TypographyScale.TitleMedium" Weight="FontWeight.Bold" Mono="true">weir</FlareText>
+                <FlareHidden Below="Breakpoint.Sm">
+                    <FlareText Element="span" Typo="TypographyScale.TitleMedium" Weight="FontWeight.Bold" Mono="true">weir</FlareText>
+                </FlareHidden>
             </FlareStack>
             @* Shrinks and scrolls sideways in a narrow bar, so the language picker and the account menu stay on
-               screen on a phone. Flare removed FlareLinkTabs in 0.61; its tab contract stays the same, so the
-               route links carry the tab classes directly. FlareNavLink would also add the side-navigation
-               active bar, colour and 40px height, which breaks the app-bar tab underline. The item wrapper
-               keeps the tabs from shrinking on a narrow screen, exactly as FlareTabs does. *@
-            <nav class="flare-tabs__bar" style="flex:1 1 auto;min-width:0;height:100%;align-items:stretch;">
-                <span class="flare-tabs__item"><a href="/" class="@TabClass("/")" aria-current="@(IsTabActive("/") ? "page" : null)">@AdminStrings.Nav_Dashboard</a></span>
-                <span class="flare-tabs__item"><a href="/endpoints" class="@TabClass("/endpoints")" aria-current="@(IsTabActive("/endpoints") ? "page" : null)">@AdminStrings.Nav_Endpoints</a></span>
-                <span class="flare-tabs__item"><a href="/scopes" class="@TabClass("/scopes")" aria-current="@(IsTabActive("/scopes") ? "page" : null)">@AdminStrings.Nav_Scopes</a></span>
-                <span class="flare-tabs__item"><a href="/keys" class="@TabClass("/keys")" aria-current="@(IsTabActive("/keys") ? "page" : null)">@AdminStrings.Nav_Keys</a></span>
-                <span class="flare-tabs__item"><a href="/admins" class="@TabClass("/admins")" aria-current="@(IsTabActive("/admins") ? "page" : null)">@AdminStrings.Nav_Admins</a></span>
-                <span class="flare-tabs__item"><a href="/logs" class="@TabClass("/logs")" aria-current="@(IsTabActive("/logs") ? "page" : null)">@AdminStrings.Nav_Logs</a></span>
-                <span class="flare-tabs__item"><a href="/audit" class="@TabClass("/audit")" aria-current="@(IsTabActive("/audit") ? "page" : null)">@AdminStrings.Nav_Audit</a></span>
-                <span class="flare-tabs__item"><a href="/settings" class="@TabClass("/settings")" aria-current="@(IsTabActive("/settings") ? "page" : null)">@AdminStrings.Nav_Settings</a></span>
-            </nav>
-            <FlareSpacer />
+               screen on a phone. BarOnly FlareTabs renders the route tabs without a panel container. *@
+            <FlareTabs Variant="TabsVariant.Outlined" BarOnly ActiveIndex="@ActiveNavIndex">
+                <FlareTab Label="@AdminStrings.Nav_Dashboard" OnClick="@(() => Navigation.NavigateTo("/"))" />
+                <FlareTab Label="@AdminStrings.Nav_Endpoints" OnClick="@(() => Navigation.NavigateTo("/endpoints"))" />
+                <FlareTab Label="@AdminStrings.Nav_Scopes" OnClick="@(() => Navigation.NavigateTo("/scopes"))" />
+                <FlareTab Label="@AdminStrings.Nav_Keys" OnClick="@(() => Navigation.NavigateTo("/keys"))" />
+                <FlareTab Label="@AdminStrings.Nav_Admins" OnClick="@(() => Navigation.NavigateTo("/admins"))" />
+                <FlareTab Label="@AdminStrings.Nav_Logs" OnClick="@(() => Navigation.NavigateTo("/logs"))" />
+                <FlareTab Label="@AdminStrings.Nav_Audit" OnClick="@(() => Navigation.NavigateTo("/audit"))" />
+                <FlareTab Label="@AdminStrings.Nav_Settings" OnClick="@(() => Navigation.NavigateTo("/settings"))" />
+            </FlareTabs>
             @* Session-expiry warning: the access token is refreshed reactively on a 401, so this only tells
                the user their session is about to lapse rather than letting an expiry surprise them. *@
             @if (_expiresInMinutes is { } minutesLeft)
@@ -48,10 +44,12 @@
             }
             @* UI language picker, then the source-repository link, then the account menu. *@
             <LanguageSwitcher />
-            <FlareIconButton Href="https://github.com/jrfrigat/weir" Target="_blank"
-                             AriaLabel="@AdminStrings.Layout_GitHubAriaLabel" Size="ButtonSize.Sm">
-                <GitHubIcon Size="1.15rem" />
-            </FlareIconButton>
+            <FlareHidden Below="Breakpoint.Sm">
+                <FlareIconButton Href="https://github.com/jrfrigat/weir" Target="_blank"
+                                 AriaLabel="@AdminStrings.Layout_GitHubAriaLabel" Size="ButtonSize.Sm">
+                    <GitHubIcon Size="1.15rem" />
+                </FlareIconButton>
+            </FlareHidden>
             <AuthorizeView>
                 <Authorized>
                     @* FlareMenu's Activator is a typed slot (Flare 0.39+): its context carries the ARIA attributes
@@ -127,14 +125,30 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    /// <summary>Routes shown as app-bar tabs, in display order.</summary>
+    private static readonly string[] NavRoutes =
+    [
+        "/", "/endpoints", "/scopes", "/keys", "/admins", "/logs", "/audit", "/settings",
+    ];
+
     /// <summary>
-    /// The class list for one navigation tab: Flare's tab styles plus the active modifier when the
-    /// current route matches the link the same way <see cref="FlareNavLink"/> matches it.
+    /// Index of the app-bar tab matching the current route, or -1 for a route without a tab.
     /// </summary>
-    /// <param name="href">The link target.</param>
-    /// <returns>The CSS classes for the link.</returns>
-    private string TabClass(string href) =>
-        IsTabActive(href) ? "flare-tabs__tab flare-tabs__tab--active" : "flare-tabs__tab";
+    private int ActiveNavIndex
+    {
+        get
+        {
+            for (var i = 0; i < NavRoutes.Length; i++)
+            {
+                if (IsTabActive(NavRoutes[i]))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+    }
 
     /// <summary>Whether <paramref name="href"/> is the active route; the root link matches exactly.</summary>
     /// <param name="href">The link target.</param>

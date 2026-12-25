@@ -93,7 +93,7 @@
 
         @if (_resettingId is not null)
         {
-            <FlareCard Variant="CardVariant.Outlined" Style="max-width:34rem;">
+            <FlareCard Variant="CardVariant.Outlined" MaxWidth="34rem">
                 <FlareStack Gap="FlareSpacing.Small">
                     <FlareText Element="h2" Typo="TypographyScale.TitleSmall">@AdminStrings.Admins_ResetPassword</FlareText>
                     <FlarePasswordField Label="@AdminStrings.Admins_NewPassword" @bind-Value="_resetPassword" autocomplete="new-password" />

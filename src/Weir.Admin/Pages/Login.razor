@@ -6,8 +6,8 @@
 @inject WeirAuthStateProvider Auth
 @inject NavigationManager Navigation
 
-<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1rem;">
-    <FlareCard Variant="CardVariant.Elevated" Style="width:100%;max-width:22rem;">
+<FlareStack MinHeight="100vh" Align="FlareAlignItems.Center" Justify="FlareJustifyContent.Center" PaddingValue="1rem">
+    <FlareCard Variant="CardVariant.Elevated" Width="100%" MaxWidth="22rem">
         <FlareStack Gap="FlareSpacing.Small">
             @* The language picker is repeated here: login is the first screen, and the shell's own
                switcher only exists behind authentication. *@
@@ -33,7 +33,7 @@
             }
         </FlareStack>
     </FlareCard>
-</div>
+</FlareStack>
 
 @code {
     private readonly LoginModel _model = new();

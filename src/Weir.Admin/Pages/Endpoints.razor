@@ -120,7 +120,7 @@
                     <FlareAlert Severity="AlertSeverity.Warning">@string.Format(AdminStrings.Endpoints_ObjectsNotBrowsable, _objectsError)</FlareAlert>
                 }
                 <FlareStack Row Gap="FlareSpacing.Medium" Align="FlareAlignItems.Start" Wrap="true">
-                    <div style="flex:2 1 26rem;min-width:0;">
+                    <FlareStack FlexGrow="2" FlexBasis="26rem" MinWidth="0" Gap="FlareSpacing.None">
                         @if (_objects is null)
                         {
                             <TableSkeleton Rows="6" />
@@ -167,8 +167,8 @@
                                 </Columns>
                             </FlareDataGrid>
                         }
-                    </div>
-                    <FlareCard Variant="CardVariant.Outlined" Style="flex:1 1 20rem;min-width:18rem;">
+                    </FlareStack>
+                    <FlareCard Variant="CardVariant.Outlined" FlexGrow="1" FlexBasis="20rem" MinWidth="18rem">
                         @if (_selectedObject is null)
                         {
                             <FlareText Color="FlareColor.OnSurfaceVariant" Typo="TypographyScale.BodySmall">@AdminStrings.Endpoints_SelectObjectHint</FlareText>
@@ -176,10 +176,10 @@
                         else
                         {
                             <FlareStack Gap="FlareSpacing.Small">
-                                <div>
+                                <FlareStack Gap="FlareSpacing.None">
                                     <FlareText Mono="true">@_selectedObject.Schema.@_selectedObject.Name</FlareText>
                                     <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant" Mono="true">@string.Format(AdminStrings.Endpoints_ObjectSummary, ObjectTypeLabel(_selectedObject.ObjectType), _selectedParameters?.Count ?? 0)</FlareText>
-                                </div>
+                                </FlareStack>
                                 @if (_selectedParameters is null)
                                 {
                                     <TableSkeleton Rows="4" HeaderRows="0" />
@@ -288,7 +288,7 @@
                 }
                 @if (_editing.CacheEnabled)
                 {
-                    <div>
+                    <FlareStack Gap="FlareSpacing.XSmall">
                         <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_CacheVaryByParams</FlareText>
                         @if (_editing.Parameters.Count == 0)
                         {
@@ -308,7 +308,7 @@
                             </FlareStack>
                         }
                         <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_CacheVaryHelp</FlareText>
-                    </div>
+                    </FlareStack>
                 }
 
                 <FlareDivider Text="@AdminStrings.Endpoints_LoggingSection" TextAlign="DividerTextAlign.Left" />
@@ -320,7 +320,7 @@
                 </FlareStack>
                 <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_LoggingHelp</FlareText>
 
-                <div>
+                <FlareStack Gap="FlareSpacing.XSmall">
                     <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_RequiredScopes</FlareText>
                     @if (_scopes is null || _scopes.Count == 0)
                     {
@@ -336,7 +336,7 @@
                             }
                         </FlareStack>
                     }
-                </div>
+                </FlareStack>
 
                 @if (_editing.Operation == EndpointOperation.Invoke)
                 {
@@ -399,7 +399,7 @@
                     <FlareDivider Text="@AdminStrings.Endpoints_DictionarySection" TextAlign="DividerTextAlign.Left" />
                     <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_DictionaryHelp</FlareText>
 
-                    <div>
+                    <FlareStack Gap="FlareSpacing.XSmall">
                         <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.Small">
                             <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_DictionaryColumns</FlareText>
                             <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm" OnClick="@(() => SetAllProjected(true))">@AdminStrings.Endpoints_SelectAll</FlareButton>
@@ -423,7 +423,7 @@
                             </FlareStack>
                         }
                         <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_DictionaryColumnsHelp</FlareText>
-                    </div>
+                    </FlareStack>
 
                     <FlareStack Row Gap="FlareSpacing.Small" Wrap="true" Align="FlareAlignItems.End">
                         <FlareCombobox TValue="string" Label="@AdminStrings.Endpoints_DictionaryValueColumn" Size="FieldSize.Sm"
@@ -434,7 +434,7 @@
                                        AllowsCustomValue="true" CustomValueFactory="@(text => text)" Style="min-width:12rem;" />
                     </FlareStack>
 
-                    <div>
+                    <FlareStack Gap="FlareSpacing.XSmall">
                         <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_DictionarySearchColumns</FlareText>
                         <FlareStack Row Wrap="true" Gap="FlareSpacing.XSmall">
                             @foreach (var column in KnownColumns)
@@ -447,7 +447,7 @@
                             }
                         </FlareStack>
                         <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_DictionarySearchHelp</FlareText>
-                    </div>
+                    </FlareStack>
 
                     <FlareStack Row Gap="FlareSpacing.Small" Wrap="true" Align="FlareAlignItems.End">
                         <FlareCombobox TValue="string" Label="@AdminStrings.Endpoints_DictionaryOrderBy" Size="FieldSize.Sm"
@@ -509,7 +509,7 @@
 
                     @if (_editing.ImportMode == ImportMode.Upsert)
                     {
-                        <div>
+                        <FlareStack Gap="FlareSpacing.XSmall">
                             <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_ImportKeyColumns</FlareText>
                             <FlareStack Row Wrap="true" Gap="FlareSpacing.XSmall">
                                 @foreach (var column in _editing.ImportColumns.Where(c => !string.IsNullOrWhiteSpace(c.Name)))
@@ -523,7 +523,7 @@
                                 }
                             </FlareStack>
                             <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_ImportKeyHelp</FlareText>
-                        </div>
+                        </FlareStack>
                     }
 
                     <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Endpoints_ImportColumns</FlareText>

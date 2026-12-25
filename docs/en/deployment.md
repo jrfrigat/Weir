@@ -8,13 +8,22 @@ in this repository splits them. It targets .NET 11.
 
 ## Docker image
 
-A multi-stage `build/Dockerfile` builds the whole app on the .NET 11 SDK image and runs it on the
-`aspnet:11.0` runtime. The publish step also bundles the WASM admin as static assets.
+- Build: multi-stage `build/Dockerfile`; builds on the .NET 11 SDK image, runs on `aspnet:11.0`;
+  publish bundles the WASM admin as static assets.
+- Ports: 8080 endpoint API, 8081 admin console (when `Weir:Ports` is set); without `Weir:Ports`, only
+  8080.
+- Control-plane persistence: mount a volume at `/data`, set
+  `Weir__ControlPlane__ConnectionString=Data Source=/data/weir-control.db`.
+- File logs: rolling files in `Weir:Logging:Directory` (default `logs`, relative to content root);
+  mount a volume at that path or set it to a mounted path; otherwise console sink / platform log
+  pipeline.
 
 ### Published image (GHCR)
 
-Each release (a pushed `v*` tag) publishes the host image to the GitHub Container Registry, tagged with
-the version and `latest`. Pull it instead of building:
+Each release (pushed `v*` tag) publishes the host image to GitHub Container Registry with the version
+tag and `latest`. Pin a version tag in production; `latest` moves.
+
+Pull:
 
 ```sh
 docker pull ghcr.io/jrfrigat/weir:latest        # or a pinned ghcr.io/jrfrigat/weir:X.Y.Z
@@ -26,7 +35,7 @@ docker run -p 8080:8080 -p 8081:8081 \
   ghcr.io/jrfrigat/weir:latest
 ```
 
-Pin a version tag in production; `latest` is a moving target. To build the image yourself instead:
+Build locally:
 
 ```sh
 docker build -f build/Dockerfile -t weir:latest .
@@ -37,52 +46,43 @@ docker run -p 8080:8080 -p 8081:8081 \
   -e Weir__Ports__DataPlanePort=8080 -e Weir__Ports__AdminPort=8081 \
   weir:latest
 # Endpoint API:   http://localhost:8080
-# Admin console:  http://localhost:8081   (publish this one privately)
+# Admin console:  http://localhost:8081   (publish privately)
 ```
 
-The container listens on 8080 (the endpoint API) and 8081 (the admin console) when the ports are set as
-in the examples above - the compose file in this repository does exactly that. Without `Weir:Ports` it
-listens only on 8080. Mount a volume for the SQLite control-plane if you want its
-metadata (endpoints, keys, scopes, admins, audit, settings) to persist across container recreation,
-and point `Weir__ControlPlane__ConnectionString` at it, e.g. `Data Source=/data/weir-control.db` with
-a volume mounted at `/data`.
+### SQLite volume ownership
 
-The image runs as the non-root `app` user (uid 1654) and ships `/data` owned by that user, so a fresh
-named volume mounted at `/data` is writable. A volume created by an older image that ran as root keeps
-its root-owned database files and must be re-owned once before the new image can write SQLite:
+- Container user: non-root `app`, uid 1654.
+- Image `/data`: owned by uid 1654; a fresh named volume mounted at `/data` inherits the owner and is
+  writable.
+- Volume from an older root-run image: keeps root-owned database files; startup fails with
+  `SQLite Error 8: 'attempt to write a readonly database'`.
+- Startup error: reports the database path and the one-time `chown` command.
+- One-time repair (replace image reference and volume name; volume name from `docker volume ls` if the
+  Compose project directory is not `weir`):
 
 ```sh
 docker run --rm --user root -v weir_weir-data:/data --entrypoint chown weir:latest -R 1654:1654 /data
 ```
 
-Use your image reference instead of `weir:latest` (for example `ghcr.io/jrfrigat/weir:latest`) and the
-actual volume name from `docker volume ls` if your Compose project directory is not `weir`. Without this
-step startup fails with `SQLite Error 8: 'attempt to write a readonly database'`; Weir now names the
-database path and this one-time command in the error. `run-docker-compose.bat` and the Compose flow
-below run the same one-shot `chown` automatically.
-
-Weir writes rolling log files to `Weir:Logging:Directory` (default `logs`, relative to the content
-root). Mount a volume there, or set the directory to a mounted path, if you want logs to survive
-container recreation; otherwise ship them to your platform's log pipeline via the console sink.
+- Automation: `run-docker-compose.bat` and the Compose flow below run the same one-shot `chown`.
 
 ## docker-compose
 
-`docker-compose.yml` is a template that runs the Weir host and connects to an **external** SQL Server
-that you provide. Machine-specific settings - the target connection string, admin credentials and the
-JWT signing key - live in `docker-compose.override.yml`, which Compose merges automatically. That
-override file is git-ignored; edit it with your values.
+- `docker-compose.yml`: template; runs the Weir host; connects to an **external** SQL Server.
+- Machine-specific settings (target connection string, admin credentials, JWT signing key):
+  git-ignored `docker-compose.override.yml`; merged automatically by Compose.
+- Control-plane SQLite volume: `weir-data`.
+- `run-docker-compose.bat`: builds the image, re-owns `/data` in `weir-data` for uid 1654:1654 (also
+  repairs an older root-owned volume), starts the service.
+- Direct `docker compose up` on an older root-owned volume: run the one-time `chown` command from
+  [SQLite volume ownership](#sqlite-volume-ownership) first.
 
 ```sh
 docker compose up -d --build
 # Windows: run-docker-compose.bat
 # Endpoint API:   http://localhost:8080
-# Admin console:  http://localhost:8081   (keep this one private)
+# Admin console:  http://localhost:8081   (keep private)
 ```
-
-The control-plane SQLite is persisted in the `weir-data` volume. `run-docker-compose.bat` builds the
-image, re-owns `/data` inside that volume for uid 1654 (which also repairs a volume created by an older
-root-run image), and then starts the service. If you call `docker compose up` directly on an existing
-volume from an older root-run image, run the one-time `chown` command from the image section first.
 
 > `Trusted_Connection=True` (Windows Integrated Authentication) does not work from inside a Linux
 > container - the container has no Windows identity. To reach SQL Server from the container, use SQL

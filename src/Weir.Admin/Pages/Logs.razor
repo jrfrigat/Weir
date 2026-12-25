@@ -139,13 +139,15 @@
                     var overhead = Math.Max(0, total - db);
                 }
                 <FlareCard Variant="CardVariant.Outlined">
-                    <FlareText Typo="TypographyScale.LabelMedium" Mono="true" Color="FlareColor.OnSurfaceVariant" Style="letter-spacing:.1em;">@AdminStrings.Logs_SectionTimingBreakdown</FlareText>
+                    <FlareText Typo="TypographyScale.LabelMedium" Mono="true" Color="FlareColor.OnSurfaceVariant" LetterSpacing=".1em">@AdminStrings.Logs_SectionTimingBreakdown</FlareText>
                     @* Part-to-whole timing bar. A zero segment is dropped by the meter, which is what a
                        cache hit (no database time) should look like. *@
-                    <FlareMeter ShowLegend="true" Style="margin:0.5rem 0;">
-                        <FlareMeterSegment Value="db" Label="@string.Format(AdminStrings.Logs_TimingDb, Ms(db))" Color="FlareColor.Error" />
-                        <FlareMeterSegment Value="overhead" Label="@string.Format(AdminStrings.Logs_TimingOther, Ms(overhead))" Color="FlareColor.OnSurfaceVariant" />
-                    </FlareMeter>
+                    <FlareStack MarginBlockStart="FlareSpacing.Medium" MarginBlockEnd="FlareSpacing.Medium" Gap="FlareSpacing.None">
+                        <FlareMeter ShowLegend="true">
+                            <FlareMeterSegment Value="db" Label="@string.Format(AdminStrings.Logs_TimingDb, Ms(db))" Color="FlareColor.Error" />
+                            <FlareMeterSegment Value="overhead" Label="@string.Format(AdminStrings.Logs_TimingOther, Ms(overhead))" Color="FlareColor.OnSurfaceVariant" />
+                        </FlareMeter>
+                    </FlareStack>
                     <FlareStack Row Gap="FlareSpacing.Medium" Wrap="true">
                         <FlareText Typo="TypographyScale.LabelSmall" Mono="true" Color="FlareColor.OnSurfaceVariant">@string.Format(AdminStrings.Logs_TimingTotal, Ms(total))</FlareText>
                         @if (_selected.AverageMs is { } avg)
@@ -182,7 +184,7 @@
                 {
                     <FlareDivider />
                     <FlareStack Row Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween">
-                        <FlareText Typo="TypographyScale.LabelMedium" Mono="true" Color="FlareColor.OnSurfaceVariant" Style="letter-spacing:.1em;">@AdminStrings.Logs_SectionParameters</FlareText>
+                        <FlareText Typo="TypographyScale.LabelMedium" Mono="true" Color="FlareColor.OnSurfaceVariant" LetterSpacing=".1em">@AdminStrings.Logs_SectionParameters</FlareText>
                         <FlareStack Row Gap="FlareSpacing.XSmall">
                             <FlareClipboard Text="@Pretty(_selected.Parameters)" Variant="ButtonVariant.Text" Size="ButtonSize.Sm" />
                             <FlareButton Variant="ButtonVariant.Outlined" Size="ButtonSize.Sm" OnClick="@(() => ViewJson(AdminStrings.Logs_ParametersTitle, _selected!.Parameters!))">@AdminStrings.Logs_View</FlareButton>
@@ -195,7 +197,7 @@
                 {
                     <FlareDivider />
                     <FlareStack Row Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween">
-                        <FlareText Typo="TypographyScale.LabelMedium" Mono="true" Color="FlareColor.OnSurfaceVariant" Style="letter-spacing:.1em;">@AdminStrings.Logs_SectionResult</FlareText>
+                        <FlareText Typo="TypographyScale.LabelMedium" Mono="true" Color="FlareColor.OnSurfaceVariant" LetterSpacing=".1em">@AdminStrings.Logs_SectionResult</FlareText>
                         <FlareStack Row Gap="FlareSpacing.XSmall">
                             <FlareClipboard Text="@Pretty(_selected.Result)" Variant="ButtonVariant.Text" Size="ButtonSize.Sm" />
                             <FlareButton Variant="ButtonVariant.Outlined" Size="ButtonSize.Sm" OnClick="@(() => ViewJson(AdminStrings.Logs_ResultTitle, _selected!.Result!))">@AdminStrings.Logs_View</FlareButton>
@@ -218,9 +220,9 @@
 @* ===== Full-JSON viewer ===== *@
 <FlareDialog @bind-Visible="_showJson" Title="@_jsonTitle" Size="DialogSize.Md" ShowCloseButton="true">
     <ChildContent>
-        <div style="max-height:70vh;overflow:auto;">
+        <FlareStack MaxHeight="70vh" Overflow="auto" Gap="FlareSpacing.None">
             <FlareCodeBlock Value="@_jsonBody" Language="json" ReadOnly="true" Wrap="true" />
-        </div>
+        </FlareStack>
     </ChildContent>
     <ActionsContent>
         <FlareClipboard Text="@_jsonBody" Variant="ButtonVariant.Text" />

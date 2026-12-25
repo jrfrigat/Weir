@@ -10,18 +10,18 @@
    controls off the end instead of onto a second line. Flare's own CSS is not ours to override, and
    FlareDataGridQuickFilter is built to be placed anywhere and pointed at a grid, so the block lives
    on the page and wraps as a block should. *@
-<FlareStack Gap="FlareSpacing.XSmall" Style="width:100%;">
-    <FlareStack Row Gap="FlareSpacing.Small" Align="FlareAlignItems.End" Wrap="true" Style="width:100%;">
+<FlareStack Gap="FlareSpacing.XSmall" Width="100%">
+    <FlareStack Row Gap="FlareSpacing.Small" Align="FlareAlignItems.End" Wrap="true" Width="100%">
         @* Grows to fill the row but gives way when the controls beside it need the width. *@
-        <div style="flex:1 1 14rem;min-width:0;">
+        <FlareStack FlexGrow="1" FlexBasis="14rem" MinWidth="0" Gap="FlareSpacing.None">
             <FlareDataGridQuickFilter TItem="TItem" Grid="Grid" Placeholder="@Placeholder" />
-        </div>
+        </FlareStack>
         @Controls
     </FlareStack>
 
     @if (HasChips || !string.IsNullOrEmpty(Summary))
     {
-        <FlareStack Row Gap="FlareSpacing.XSmall" Align="FlareAlignItems.Center" Wrap="true" Style="width:100%;">
+        <FlareStack Row Gap="FlareSpacing.XSmall" Align="FlareAlignItems.Center" Wrap="true" Width="100%">
             @Chips
             @if (HasChips)
             {

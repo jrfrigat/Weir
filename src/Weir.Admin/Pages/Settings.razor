@@ -26,7 +26,7 @@
 
         <FlareCard Variant="CardVariant.Outlined">
             <FlareStack Gap="FlareSpacing.Small">
-                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Settings_SectionDataPlaneLimits</FlareText>
+                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Settings_SectionDataPlaneLimits</FlareText>
                 <FlareStack Row Gap="FlareSpacing.Medium" Wrap="true">
                     <FlareNumericField TValue="int" Label="@AdminStrings.Settings_MaxRowsLabel" Size="FieldSize.Sm" @bind-Value="_maxRows" Min="SettingsBounds.MaxRows.Min" Max="SettingsBounds.MaxRows.Max" Style="max-width:12rem;" />
                     <FlareNumericField TValue="int" Label="@AdminStrings.Settings_RequestTimeoutLabel" Size="FieldSize.Sm" @bind-Value="_requestTimeoutSeconds" Min="SettingsBounds.RequestTimeoutSeconds.Min" Max="SettingsBounds.RequestTimeoutSeconds.Max" HelperText="@DurationHint.Humanize(_requestTimeoutSeconds)" Style="max-width:12rem;" />
@@ -34,7 +34,7 @@
                     <FlareNumericField TValue="int" Size="FieldSize.Sm" @bind-Value="_maxImportRows" Min="SettingsBounds.MaxImportRows.Min" Max="SettingsBounds.MaxImportRows.Max" Style="max-width:12rem;">
                         <LabelContent>
                             <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.None">
-                                <span>@AdminStrings.Settings_MaxImportRowsLabel</span>
+                                <FlareText Inherit="true">@AdminStrings.Settings_MaxImportRowsLabel</FlareText>
                                 <InfoPopover Text="@AdminStrings.Settings_MaxImportRowsHelp" />
                             </FlareStack>
                         </LabelContent>
@@ -42,7 +42,7 @@
                     <FlareNumericField TValue="int" Size="FieldSize.Sm" @bind-Value="_maxBinaryBytes" Min="SettingsBounds.MaxBinaryBytes.Min" Max="SettingsBounds.MaxBinaryBytes.Max" Style="max-width:14rem;">
                         <LabelContent>
                             <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.None">
-                                <span>@AdminStrings.Settings_MaxBinaryBytesLabel</span>
+                                <FlareText Inherit="true">@AdminStrings.Settings_MaxBinaryBytesLabel</FlareText>
                                 <InfoPopover Text="@AdminStrings.Settings_MaxBinaryBytesHelp" />
                             </FlareStack>
                         </LabelContent>
@@ -54,7 +54,7 @@
 
         <FlareCard Variant="CardVariant.Outlined">
             <FlareStack Gap="FlareSpacing.Small">
-                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Settings_SectionDelivery</FlareText>
+                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Settings_SectionDelivery</FlareText>
                 <FlareStack Row Gap="FlareSpacing.Medium" Wrap="true">
                     <FlareSelect TValue="ResponseDeliveryMode" Label="@AdminStrings.Settings_DeliveryModeLabel" Size="FieldSize.Sm"
                                  @bind-Value="_responseDeliveryMode" Items="Enum.GetValues<ResponseDeliveryMode>()"
@@ -79,7 +79,7 @@
         <FlareCard Variant="CardVariant.Outlined">
             <FlareStack Gap="FlareSpacing.Small">
                 <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.None">
-                    <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Settings_SectionResponseCache</FlareText>
+                    <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Settings_SectionResponseCache</FlareText>
                     <InfoPopover Text="@AdminStrings.Settings_CacheProviderHelp" />
                 </FlareStack>
                 @if (_responseCache is { } backend)
@@ -100,7 +100,7 @@
                 <FlareNumericField TValue="long" Size="FieldSize.Sm" @bind-Value="_responseCacheMaxEntryBytes" Min="SettingsBounds.ResponseCacheMaxEntryBytes.Min" Max="SettingsBounds.ResponseCacheMaxEntryBytes.Max" Style="max-width:16rem;">
                     <LabelContent>
                         <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.None">
-                            <span>@AdminStrings.Settings_ResponseCacheMaxEntryBytesLabel</span>
+                            <FlareText Inherit="true">@AdminStrings.Settings_ResponseCacheMaxEntryBytesLabel</FlareText>
                             <InfoPopover Text="@AdminStrings.Settings_ResponseCacheEntryHelp" />
                         </FlareStack>
                     </LabelContent>
@@ -108,7 +108,7 @@
                 <FlareNumericField TValue="int" Size="FieldSize.Sm" @bind-Value="_responseCacheMaxEntries" Min="SettingsBounds.ResponseCacheMaxEntries.Min" Max="SettingsBounds.ResponseCacheMaxEntries.Max" Style="max-width:16rem;">
                     <LabelContent>
                         <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.None">
-                            <span>@AdminStrings.Settings_ResponseCacheMaxEntriesLabel</span>
+                            <FlareText Inherit="true">@AdminStrings.Settings_ResponseCacheMaxEntriesLabel</FlareText>
                             <InfoPopover Text="@AdminStrings.Settings_ResponseCacheCountHelp" />
                         </FlareStack>
                     </LabelContent>
@@ -117,7 +117,7 @@
                 <FlareNumericField TValue="long" Size="FieldSize.Sm" @bind-Value="_activeBufferMaxBytes" Min="SettingsBounds.ActiveResponseBufferMaxBytes.Min" Max="SettingsBounds.ActiveResponseBufferMaxBytes.Max" Style="max-width:16rem;">
                     <LabelContent>
                         <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.None">
-                            <span>@AdminStrings.Settings_ActiveBufferMaxBytesLabel</span>
+                            <FlareText Inherit="true">@AdminStrings.Settings_ActiveBufferMaxBytesLabel</FlareText>
                             <InfoPopover Text="@AdminStrings.Settings_BufferBudgetHelp" />
                         </FlareStack>
                     </LabelContent>
@@ -137,7 +137,7 @@
 
         <FlareCard Variant="CardVariant.Outlined">
             <FlareStack Gap="FlareSpacing.Small">
-                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Settings_SectionRateLimiting</FlareText>
+                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Settings_SectionRateLimiting</FlareText>
                 <FlareStack Row Gap="FlareSpacing.Medium" Wrap="true">
                     <FlareNumericField TValue="int" Label="@AdminStrings.Settings_DefaultRateLimitLabel" Size="FieldSize.Sm" @bind-Value="_defaultRateLimit" Min="SettingsBounds.DefaultApiKeyRateLimitPerMinute.Min" Max="SettingsBounds.DefaultApiKeyRateLimitPerMinute.Max" Style="max-width:16rem;" />
                     <FlareNumericField TValue="int" Label="@AdminStrings.Settings_ApiKeyFailureThresholdLabel" Size="FieldSize.Sm" @bind-Value="_apiKeyFailureThreshold" Min="SettingsBounds.ApiKeyFailureThreshold.Min" Max="SettingsBounds.ApiKeyFailureThreshold.Max" Style="max-width:16rem;" />
@@ -148,7 +148,7 @@
 
         <FlareCard Variant="CardVariant.Outlined">
             <FlareStack Gap="FlareSpacing.Small">
-                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Settings_SectionConnectionResilience</FlareText>
+                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Settings_SectionConnectionResilience</FlareText>
                 <FlareStack Row Gap="FlareSpacing.Medium" Wrap="true">
                     <FlareNumericField TValue="int" Label="@AdminStrings.Settings_MaxConcurrentPerConnectionLabel" Size="FieldSize.Sm" @bind-Value="_maxConcurrentPerConnection" Min="SettingsBounds.MaxConcurrentRequestsPerConnection.Min" Max="SettingsBounds.MaxConcurrentRequestsPerConnection.Max" Style="max-width:16rem;" />
                     <FlareNumericField TValue="int" Label="@AdminStrings.Settings_CircuitBreakerThresholdLabel" Size="FieldSize.Sm" @bind-Value="_circuitBreakerThreshold" Min="SettingsBounds.CircuitBreakerFailureThreshold.Min" Max="SettingsBounds.CircuitBreakerFailureThreshold.Max" Style="max-width:14rem;" />
@@ -160,7 +160,7 @@
 
         <FlareCard Variant="CardVariant.Outlined">
             <FlareStack Gap="FlareSpacing.Small">
-                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Settings_SectionAudit</FlareText>
+                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Settings_SectionAudit</FlareText>
                 <FlareNumericField TValue="int" Label="@AdminStrings.Settings_AuditRetentionLabel" Size="FieldSize.Sm" @bind-Value="_auditRetentionDays" Min="SettingsBounds.AuditRetentionDays.Min" Max="SettingsBounds.AuditRetentionDays.Max" Style="max-width:16rem;" />
                 <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Settings_AuditHelp</FlareText>
             </FlareStack>
@@ -168,7 +168,7 @@
 
         <FlareCard Variant="CardVariant.Outlined">
             <FlareStack Gap="FlareSpacing.Small">
-                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Settings_SectionRequestLog</FlareText>
+                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Settings_SectionRequestLog</FlareText>
                 <FlareStack Row Gap="FlareSpacing.Medium" Wrap="true" Align="FlareAlignItems.Center">
                     <FlareSwitch Value="_requestLogEnabled" ValueChanged="@(v => _requestLogEnabled = v)" Label="@AdminStrings.Settings_EnableRequestLogLabel" />
                     <FlareNumericField TValue="int" Label="@AdminStrings.Settings_SlowThresholdLabel" Size="FieldSize.Sm" @bind-Value="_slowThresholdPercent" Min="SettingsBounds.SlowRequestThresholdPercent.Min" Max="SettingsBounds.SlowRequestThresholdPercent.Max" Style="max-width:12rem;" />
@@ -180,7 +180,7 @@
 
         <FlareCard Variant="CardVariant.Outlined">
             <FlareStack Gap="FlareSpacing.Small">
-                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Settings_SectionBackupExport</FlareText>
+                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Settings_SectionBackupExport</FlareText>
                 <FlareStack Row Gap="FlareSpacing.Small" Align="FlareAlignItems.Center" Wrap="true">
                     <FlareButton Variant="ButtonVariant.Tonal" Size="ButtonSize.Sm" OnClick="ExportAsync" Disabled="_exporting">@AdminStrings.Settings_GenerateExportButton</FlareButton>
                     @if (_exporting)
@@ -194,7 +194,7 @@
 
         <FlareCard Variant="CardVariant.Filled">
             <FlareStack Gap="FlareSpacing.XSmall">
-                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Settings_SectionLogging</FlareText>
+                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Settings_SectionLogging</FlareText>
                 <FlareDescriptionList>
                     <FlareDescriptionItem Label="@AdminStrings.Settings_MaxRequestBodyLabel"><FlareText Mono="true">@_maxRequestBodyBytes.ToString("#,##0")</FlareText></FlareDescriptionItem>
                     @if (_logging is not null)
@@ -215,7 +215,7 @@
         {
             <FlareCard Variant="CardVariant.Filled">
                 <FlareStack Gap="FlareSpacing.XSmall">
-                    <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Settings_SectionMtls</FlareText>
+                    <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Settings_SectionMtls</FlareText>
                     <FlareDescriptionList>
                         <FlareDescriptionItem Label="@AdminStrings.Settings_MtlsMode"><FlareText Mono="true">@_mtls.Mode</FlareText></FlareDescriptionItem>
                         <FlareDescriptionItem Label="@AdminStrings.Settings_MtlsAuthorities"><FlareText Mono="true">@(_mtls.TrustedCaFileCount + _mtls.TrustedCaThumbprintCount)</FlareText></FlareDescriptionItem>
@@ -231,7 +231,7 @@
         {
             <FlareCard Variant="CardVariant.Filled">
                 <FlareStack Gap="FlareSpacing.XSmall">
-                    <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Settings_SectionCors</FlareText>
+                    <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Settings_SectionCors</FlareText>
                     <FlareDescriptionList>
                         <FlareDescriptionItem Label="@AdminStrings.Settings_CorsOrigins"><FlareText Mono="true">@(_cors.AllowedOrigins.Count == 0 ? AdminStrings.Settings_None : string.Join(", ", _cors.AllowedOrigins))</FlareText></FlareDescriptionItem>
                         <FlareDescriptionItem Label="@AdminStrings.Settings_CorsCredentials"><FlareText Mono="true">@(_cors.AllowCredentials ? AdminStrings.Settings_On : AdminStrings.Settings_Off)</FlareText></FlareDescriptionItem>
@@ -249,7 +249,8 @@
            pinned for the whole page, which is what "keep Save reachable" has to mean on a page this
            long. The surface colour keeps the content from showing through it. *@
         <FlareStack Row Gap="FlareSpacing.Small" Align="FlareAlignItems.Center" Wrap="true"
-                    Style="position:sticky;bottom:0;z-index:2;padding:.5rem 0;background:var(--flare-color-surface);">
+                    Sticky="true" PaddingBlockStart="FlareSpacing.Medium" PaddingBlockEnd="FlareSpacing.Medium"
+                    Background="@FlareColor.Custom("var(--flare-color-surface)")" Style="bottom:0;z-index:2;">
             <FlareButton Variant="ButtonVariant.Filled" Color="FlareColor.Primary" OnClick="SaveAsync" Disabled="_saving">@AdminStrings.Settings_SaveButton</FlareButton>
             @if (_saving)
             {

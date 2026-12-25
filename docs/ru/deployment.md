@@ -8,13 +8,22 @@ Weir - единый деплой: один хост ASP.NET Core, отдающи
 
 ## Docker-образ
 
-Многоступенчатый `build/Dockerfile` собирает всё приложение на образе SDK .NET 11 и запускает на
-рантайме `aspnet:11.0`. Шаг publish также встраивает WASM-админку как статические ассеты.
+- Сборка: многоступенчатый `build/Dockerfile`; собирается на образе SDK .NET 11, запускается на
+  `aspnet:11.0`; publish встраивает WASM-админку как статические ассеты.
+- Порты: 8080 - endpoint API, 8081 - админка (при заданном `Weir:Ports`); без `Weir:Ports` - только
+  8080.
+- Хранение control plane: volume в `/data` и
+  `Weir__ControlPlane__ConnectionString=Data Source=/data/weir-control.db`.
+- Файловые логи: rolling-файлы в `Weir:Logging:Directory` (по умолчанию `logs`, относительно content
+  root); volume в эту директорию или путь на смонтированный volume; иначе консольный sink /
+  лог-пайплайн платформы.
 
 ### Опубликованный образ (GHCR)
 
-Каждый релиз (запушенный тег `v*`) публикует образ хоста в GitHub Container Registry с тегами версии
-и `latest`. Вытяните его вместо сборки:
+Каждый релиз (тег `v*`) публикует образ хоста в GitHub Container Registry с тегом версии и `latest`.
+В продакшене использовать тег версии; `latest` перемещается.
+
+Получить:
 
 ```sh
 docker pull ghcr.io/jrfrigat/weir:latest        # или закреплённый ghcr.io/jrfrigat/weir:X.Y.Z
@@ -26,7 +35,7 @@ docker run -p 8080:8080 -p 8081:8081 \
   ghcr.io/jrfrigat/weir:latest
 ```
 
-В продакшене закрепляйте тег версии; `latest` - подвижная цель. Чтобы собрать образ самостоятельно:
+Собрать локально:
 
 ```sh
 docker build -f build/Dockerfile -t weir:latest .
@@ -37,53 +46,44 @@ docker run -p 8080:8080 -p 8081:8081 \
   -e Weir__Ports__DataPlanePort=8080 -e Weir__Ports__AdminPort=8081 \
   weir:latest
 # Endpoint API:  http://localhost:8080
-# Админка:       http://localhost:8081   (публикуйте этот порт только для себя)
+# Админка:       http://localhost:8081   (публиковать приватно)
 ```
 
-Контейнер слушает 8080 (endpoint API) и 8081 (админку), когда порты заданы как в примерах выше -
-compose-файл в этом репозитории делает именно так. Без `Weir:Ports` он слушает только 8080.
-Смонтируйте volume для SQLite control-plane, если хотите, чтобы его
-метаданные (эндпоинты, ключи, скоупы, админы, аудит, настройки) сохранялись при пересоздании
-контейнера, и направьте `Weir__ControlPlane__ConnectionString` на него, например
-`Data Source=/data/weir-control.db` с volume, смонтированным в `/data`.
+### Владелец SQLite volume
 
-Образ работает от non-root пользователя `app` (uid 1654) и содержит `/data` с этим владельцем, поэтому
-свежий named volume, смонтированный в `/data`, доступен для записи. Volume, созданный старым образом,
-который работал от root, хранит root-owned файлы БД: перед запуском нового образа его нужно один раз
-вернуть пользователю приложения:
+- Пользователь контейнера: non-root `app`, uid 1654.
+- `/data` в образе: владелец uid 1654; свежий named volume в `/data` наследует владельца и доступен
+  для записи.
+- Volume от старого root-образа: root-owned файлы БД; старт падает с
+  `SQLite Error 8: 'attempt to write a readonly database'`.
+- Ошибка старта: указывает путь к БД и одноразовую команду `chown`.
+- Одноразовое исправление (подставить ссылку на образ и имя volume из `docker volume ls`, если
+  каталог Compose-проекта не `weir`):
 
 ```sh
 docker run --rm --user root -v weir_weir-data:/data --entrypoint chown weir:latest -R 1654:1654 /data
 ```
 
-Используйте свою ссылку на образ вместо `weir:latest` (например `ghcr.io/jrfrigat/weir:latest`) и
-фактическое имя volume из `docker volume ls`, если каталог Compose-проекта не называется `weir`. Без
-этого старт падает с `SQLite Error 8: 'attempt to write a readonly database'`; теперь Weir указывает в
-ошибке путь к БД и эту одноразовую команду. `run-docker-compose.bat` и описанный ниже Compose-запуск
-выполняют тот же одноразовый `chown` автоматически.
-
-Weir пишет rolling-файлы логов в `Weir:Logging:Directory` (по умолчанию `logs`, относительно content
-root). Смонтируйте туда volume или задайте директорию на смонтированный путь, если хотите, чтобы логи
-переживали пересоздание контейнера; иначе отправляйте их в лог-пайплайн платформы через консольный sink.
+- Автоматизация: `run-docker-compose.bat` и описанный ниже Compose-запуск выполняют тот же
+  одноразовый `chown`.
 
 ## docker-compose
 
-`docker-compose.yml` - это шаблон, который запускает хост Weir и подключается к **внешнему** SQL
-Server, который вы предоставляете. Машинно-специфичные настройки - целевая строка подключения,
-учётные данные админа и ключ подписи JWT - живут в `docker-compose.override.yml`, который Compose
-мерджит автоматически. Этот override-файл в .gitignore; впишите в него свои значения.
+- `docker-compose.yml`: шаблон; запускает хост Weir; подключается к **внешнему** SQL Server.
+- Машинно-специфичные настройки (строка подключения, учётные данные админа, ключ подписи JWT):
+  git-ignored `docker-compose.override.yml`; Compose мерджит его автоматически.
+- Volume SQLite control plane: `weir-data`.
+- `run-docker-compose.bat`: собирает образ, возвращает `/data` внутри `weir-data` владельцу
+  1654:1654 (исправляет volume от старого root-образа), запускает сервис.
+- Прямой `docker compose up` со старым root-owned volume: сначала выполнить одноразовую команду
+  `chown` из [Владелец SQLite volume](#владелец-sqlite-volume).
 
 ```sh
 docker compose up -d --build
 # Windows: run-docker-compose.bat
 # Endpoint API:  http://localhost:8080
-# Админка:       http://localhost:8081   (этот порт держите закрытым)
+# Админка:       http://localhost:8081   (держать закрытым)
 ```
-
-SQLite control-plane сохраняется в volume `weir-data`. `run-docker-compose.bat` собирает образ,
-возвращает `/data` внутри этого volume владельцу 1654 (это же исправляет volume от старого
-root-образа) и затем запускает сервис. Если запускать `docker compose up` напрямую со старым volume от
-root-образа, сначала выполните одноразовую команду `chown` из раздела об образе.
 
 > `Trusted_Connection=True` (Windows Integrated Authentication) не работает изнутри Linux-контейнера -
 > у контейнера нет Windows-идентичности. Чтобы достучаться до SQL Server из контейнера, используйте

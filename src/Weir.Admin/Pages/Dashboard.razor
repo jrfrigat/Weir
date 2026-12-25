@@ -16,7 +16,7 @@
 
 <FlareStack Gap="FlareSpacing.XSmall">
 
-    <FlareText Element="h1" Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@(_live ? AdminStrings.Dashboard_HeadingLive : AdminStrings.Dashboard_Heading)</FlareText>
+    <FlareText Element="h1" Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@(_live ? AdminStrings.Dashboard_HeadingLive : AdminStrings.Dashboard_Heading)</FlareText>
 
     @* Status ribbon *@
     <FlareCard Variant="CardVariant.Filled">
@@ -28,7 +28,7 @@
                     <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@(total == 0 ? AdminStrings.Dashboard_StatusCheckingConnections : allOk ? AdminStrings.Dashboard_StatusAllNominal : string.Format(AdminStrings.Dashboard_StatusConnectionsDown, total - healthy, total))</FlareText>
                 </FlareStack>
             </FlareStack>
-            <FlareDivider Vertical="true" Style="height:38px;" />
+            <FlareDivider Vertical="true" />
             <FlareStack Gap="FlareSpacing.None">
                 <FlareText Element="span" Typo="TypographyScale.HeadlineSmall" Mono="true">@Num(_overview?.RequestsPerSecond ?? 0)</FlareText>
                 <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@AdminStrings.Dashboard_ThroughputCaption</FlareText>
@@ -55,10 +55,10 @@
         <FlareStack Row Wrap="true" Gap="FlareSpacing.Small">
             @foreach (var connection in _connections)
             {
-                <FlareCard Variant="CardVariant.Outlined" Compact="true" Style="flex:1 1 16rem;min-width:15rem;">
+                <FlareCard Variant="CardVariant.Outlined" Compact="true" FlexGrow="1" FlexBasis="16rem" MinWidth="15rem">
                     <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.Small">
                         <FlareIconView Value="@(connection.Healthy ? MaterialDesign3Icons.Regular.CheckCircle : MaterialDesign3Icons.Regular.Error)" Color="@(connection.Healthy ? FlareColor.Success : FlareColor.Error)" Size="1rem" />
-                        <FlareStack Gap="FlareSpacing.None" Style="flex:1;min-width:0;">
+                        <FlareStack Gap="FlareSpacing.None" FlexGrow="1" MinWidth="0">
                             <FlareText Mono="true" Typo="TypographyScale.LabelLarge">@connection.Name</FlareText>
                             <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@(connection.Healthy ? (connection.Provider ?? AdminStrings.Dashboard_ConnectionConnected) : (connection.Error ?? AdminStrings.Dashboard_ConnectionUnreachable))</FlareText>
                         </FlareStack>
@@ -77,8 +77,8 @@
        width: the rail grows only when it is alone on its line, because the charts claim a thousand
        times its share of any free space while they sit beside it. *@
     <FlareStack Row Wrap="true" StretchLast Gap="FlareSpacing.XSmall" Align="FlareAlignItems.Start">
-        <FlareCard Variant="CardVariant.Outlined" Style="flex:1 0 300px;box-sizing:border-box;">
-            <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Dashboard_ServiceMetricsHeading</FlareText>
+        <FlareCard Variant="CardVariant.Outlined" FlexGrow="1" FlexBasis="300px">
+            <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Dashboard_ServiceMetricsHeading</FlareText>
             <FlareDescriptionList>
                 <FlareDescriptionItem Label="@AdminStrings.Dashboard_P50Latency"><FlareText Mono="true">@Lat(_overview?.P50LatencyMs)</FlareText></FlareDescriptionItem>
                 <FlareDescriptionItem Label="@AdminStrings.Dashboard_P95Latency"><FlareText Mono="true">@Lat(_overview?.P95LatencyMs)</FlareText></FlareDescriptionItem>
@@ -87,14 +87,14 @@
                 <FlareDescriptionItem Label="@AdminStrings.Dashboard_CacheHit"><FlareText Mono="true" Color="FlareColor.Success">@Pct1(_overview?.CacheHitRatio ?? 0)</FlareText></FlareDescriptionItem>
                 <FlareDescriptionItem Label="@AdminStrings.Dashboard_Connections"><FlareText Mono="true">@healthy / @total</FlareText></FlareDescriptionItem>
             </FlareDescriptionList>
-            <FlareStack Gap="FlareSpacing.XSmall" Style="margin-top:0.75rem;">
-                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Dashboard_CacheHeading</FlareText>
+            <FlareStack Gap="FlareSpacing.XSmall" MarginBlockStart="FlareSpacing.Large">
+                <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Dashboard_CacheHeading</FlareText>
                 <FlareProgressLinear Value="@((_overview?.CacheHitRatio ?? 0) * 100)" Color="FlareColor.Success" />
                 <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant" Mono="true">@string.Format(AdminStrings.Dashboard_CacheHitMiss, Pct1(_overview?.CacheHitRatio ?? 0), Pct1(1 - (_overview?.CacheHitRatio ?? 0)))</FlareText>
             </FlareStack>
         </FlareCard>
 
-        <FlareStack Gap="FlareSpacing.Small" Style="min-width:0;flex:1000 1 20rem;">
+        <FlareStack Gap="FlareSpacing.Small" MinWidth="0" FlexGrow="1000" FlexBasis="20rem">
             <FlareCard Variant="CardVariant.Outlined">
                 <FlareStack Row Align="FlareAlignItems.Baseline" Gap="FlareSpacing.Small">
                     <FlareText Typo="TypographyScale.LabelLarge" Mono="true">@AdminStrings.Dashboard_ThroughputChartTitle</FlareText>
@@ -105,9 +105,11 @@
                 @* Title feeds the SVG accessible name; on a sparkline Flare draws no visible heading
                    for it (FlareChart renders the title block only when the chart is not a sparkline),
                    so this names the chart without repeating the caption above it. *@
-                <FlareChart Type="ChartType.Line" Sparkline Area Smooth StickyDomain AnimateUpdates YMin="0" Height="150" Data="_thrData" Style="padding:6px 0;"
-                            Title="@ChartName(AdminStrings.Dashboard_ThroughputChartMetric)"
-                            Description="@ChartSummary(_thrData, Num)" />
+                <FlareStack PaddingBlockStart="FlareSpacing.XSmall" PaddingBlockEnd="FlareSpacing.XSmall" Gap="FlareSpacing.None">
+                    <FlareChart Type="ChartType.Line" Sparkline Area Smooth StickyDomain AnimateUpdates YMin="0" Height="150" Data="_thrData"
+                                Title="@ChartName(AdminStrings.Dashboard_ThroughputChartMetric)"
+                                Description="@ChartSummary(_thrData, Num)" />
+                </FlareStack>
             </FlareCard>
             <FlareCard Variant="CardVariant.Outlined">
                 <FlareStack Row Align="FlareAlignItems.Baseline" Gap="FlareSpacing.Small">
@@ -116,9 +118,11 @@
                     <FlareSpacer />
                     <FlareText Element="span" Typo="TypographyScale.TitleSmall" Mono="true" Color="FlareColor.Success">@Lat(_overview?.P50LatencyMs)</FlareText>
                 </FlareStack>
-                <FlareChart Type="ChartType.Line" Sparkline Area Smooth StickyDomain AnimateUpdates YMin="0" Height="150" Data="_latData" Style="padding:6px 0;"
-                            Title="@ChartName(AdminStrings.Dashboard_LatencyChartMetric)"
-                            Description="@ChartSummary(_latData, v => Lat(v))" />
+                <FlareStack PaddingBlockStart="FlareSpacing.XSmall" PaddingBlockEnd="FlareSpacing.XSmall" Gap="FlareSpacing.None">
+                    <FlareChart Type="ChartType.Line" Sparkline Area Smooth StickyDomain AnimateUpdates YMin="0" Height="150" Data="_latData"
+                                Title="@ChartName(AdminStrings.Dashboard_LatencyChartMetric)"
+                                Description="@ChartSummary(_latData, v => Lat(v))" />
+                </FlareStack>
             </FlareCard>
         </FlareStack>
     </FlareStack>
@@ -128,7 +132,7 @@
     @* Endpoints live feed *@
     <FlareStack Gap="FlareSpacing.XSmall">
         <FlareStack Row Align="FlareAlignItems.Baseline" Justify="FlareJustifyContent.SpaceBetween">
-            <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" Style="letter-spacing:.1em;">@AdminStrings.Dashboard_EndpointsHeading</FlareText>
+            <FlareText Typo="TypographyScale.LabelMedium" Color="FlareColor.OnSurfaceVariant" Mono="true" LetterSpacing=".1em">@AdminStrings.Dashboard_EndpointsHeading</FlareText>
             <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@string.Format(AdminStrings.Dashboard_EndpointsActiveHint, _endpoints?.Count ?? 0)</FlareText>
         </FlareStack>
 

@@ -1,8 +1,8 @@
 @* Shared page header: a mono title, an optional muted description, and optional right-aligned
    actions. Used on every admin screen so the heading row lines up identically across pages - same
    height, typography and action placement - instead of each page rolling its own layout. *@
-<FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.Small" Wrap="true" Style="min-height:2rem;">
-    <FlareText Element="h1" Typo="TypographyScale.TitleLarge" Mono="true" Weight="FontWeight.Bold" Style="letter-spacing:.02em;margin:0;">@Title</FlareText>
+<FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.Small" Wrap="true" MinHeight="2rem">
+    <FlareText Element="h1" Typo="TypographyScale.TitleLarge" Mono="true" Weight="FontWeight.Bold" LetterSpacing=".02em" Margin="FlareSpacing.None">@Title</FlareText>
     @if (!string.IsNullOrWhiteSpace(Description))
     {
         <FlareText Typo="TypographyScale.BodySmall" Color="FlareColor.OnSurfaceVariant">@Description</FlareText>

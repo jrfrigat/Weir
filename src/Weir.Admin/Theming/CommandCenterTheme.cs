@@ -39,13 +39,17 @@ public sealed class CommandCenterTheme : ITheme
     public ITheme? Base => VisualStudioBase;
 
     /// <summary>
-    /// The Visual Studio design tokens with the Command Center tab treatment. FlareTabs in Weir use
-    /// <c>TabsVariant.Outlined</c> to opt out of the Visual Studio 2026 flowing document-tab stylesheet;
-    /// these tokens remove that variant's frame and fill and keep only the primary underline, so page
-    /// tabs look like the app-bar route tabs instead of outlined cards.
+    /// The Visual Studio design tokens with the Command Center app-bar surface and tab treatment.
+    /// FlareTabs in Weir use <c>TabsVariant.Outlined</c> to opt out of the Visual Studio 2026 flowing
+    /// document-tab stylesheet; these tokens remove that variant's frame and fill and keep only the
+    /// primary underline, so page tabs and app-bar route tabs share one flat underline style.
     /// </summary>
     public DesignTokens Design => VisualStudio.DesignReference with
     {
+        Layout = VisualStudio.DesignReference.Layout with
+        {
+            AppBarBg = "var(--flare-color-surface-container-low)",
+        },
         Tabs = VisualStudio.DesignReference.Tabs with
         {
             ActiveColor = "var(--flare-color-primary)",

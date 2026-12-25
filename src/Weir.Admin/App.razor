@@ -13,14 +13,16 @@
                             <RedirectToLogin />
                         </NotAuthorized>
                         <Authorizing>
-                            <div class="weir-boot">@AdminStrings.Common_Loading</div>
+                            <FlareStack Align="FlareAlignItems.Center" Justify="FlareJustifyContent.Center" MinHeight="100vh">
+                                <FlareText Color="FlareColor.OnSurfaceVariant">@AdminStrings.Common_Loading</FlareText>
+                            </FlareStack>
                         </Authorizing>
                     </AuthorizeRouteView>
                     <FocusOnNavigate RouteData="@routeData" Selector="h1" />
                 </Found>
                 <NotFound>
                     <LayoutView Layout="@typeof(MainLayout)">
-                        <p role="alert">@AdminStrings.Layout_PageNotFound</p>
+                        <FlareAlert Severity="AlertSeverity.Error">@AdminStrings.Layout_PageNotFound</FlareAlert>
                     </LayoutView>
                 </NotFound>
             </Router>
