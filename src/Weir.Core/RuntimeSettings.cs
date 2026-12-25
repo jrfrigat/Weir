@@ -60,10 +60,11 @@ public sealed partial class RuntimeSettings : IRuntimeSettings
     private readonly ILogger<RuntimeSettings> _logger;
 
     /// <summary>
-    /// Serializes local updates and background reloads so a stale reload cannot overwrite a pending
-    /// local write. Never taken on the hot path: <see cref="Current"/> stays a plain volatile read.
+    /// Serializes local updates and background reloads (including their store round-trips) so a
+    /// reload that read an older document cannot swap it in after a local write published a newer
+    /// one. Never taken on the hot path: <see cref="Current"/> stays a plain volatile read.
     /// </summary>
-    private readonly object _writeLock = new();
+    private readonly SemaphoreSlim _writeGate = new(1, 1);
 
     /// <summary>
     /// The raw persisted document this instance last read or wrote, compared by ordinal equality so an
@@ -111,11 +112,16 @@ public sealed partial class RuntimeSettings : IRuntimeSettings
     /// <inheritdoc />
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
-        var json = await _store.GetSettingsJsonAsync(cancellationToken);
-        lock (_writeLock)
+        await _writeGate.WaitAsync(cancellationToken);
+        try
         {
+            var json = await _store.GetSettingsJsonAsync(cancellationToken);
             _appliedJson = null;
             ApplyStoredDocument(json, reloaded: false);
+        }
+        finally
+        {
+            _writeGate.Release();
         }
     }
 
@@ -124,27 +130,37 @@ public sealed partial class RuntimeSettings : IRuntimeSettings
     {
         ArgumentNullException.ThrowIfNull(settings);
         var json = JsonSerializer.Serialize(settings, Json);
-        await _store.SaveSettingsJsonAsync(json, cancellationToken);
-        lock (_writeLock)
+        await _writeGate.WaitAsync(cancellationToken);
+        try
         {
+            await _store.SaveSettingsJsonAsync(json, cancellationToken);
             _current = settings;
             _appliedJson = json;
+        }
+        finally
+        {
+            _writeGate.Release();
         }
     }
 
     /// <inheritdoc />
     public async Task<bool> ReloadAsync(CancellationToken cancellationToken = default)
     {
-        var json = await _store.GetSettingsJsonAsync(cancellationToken);
-        lock (_writeLock)
+        await _writeGate.WaitAsync(cancellationToken);
+        try
         {
+            var json = await _store.GetSettingsJsonAsync(cancellationToken);
             return ApplyStoredDocument(json, reloaded: true);
+        }
+        finally
+        {
+            _writeGate.Release();
         }
     }
 
     /// <summary>
     /// Applies a stored settings document when it differs from the one already in force. Must be
-    /// called under <see cref="_writeLock"/>.
+    /// called while holding <see cref="_writeGate"/>.
     /// </summary>
     /// <param name="json">The raw stored document, or null/whitespace when none is stored.</param>
     /// <param name="reloaded">Whether this is a periodic reload (logs an Information entry on swap).</param>
