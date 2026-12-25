@@ -1,5 +1,7 @@
+using System.Reflection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Weir.Abstractions;
 using Weir.Contracts;
 using Weir.ControlPlane.Sqlite;
 using Weir.Host;
@@ -91,6 +93,88 @@ public class BootstrapAdminTests : IDisposable
 
         var admin = Assert.Single(await store.GetAdminsAsync());
         Assert.Equal("bootstrap", admin.Username);
+    }
+
+    [Fact]
+    public async Task Losing_The_Bootstrap_Race_To_Another_Instance_Does_Not_Fail_Startup()
+    {
+        var store = await NewStoreAsync();
+        var proxy = DispatchProxy.Create<IControlPlaneStore, RacingStoreProxy>();
+        var racing = (RacingStoreProxy)(object)proxy;
+        racing.Inner = store;
+        racing.SimulateRivalOnFirstAdminCheck = true;
+        var logger = new CapturingLogger();
+
+        // The rival inserts the same bootstrap account between our "no admins" check and our insert,
+        // so the insert fails on the unique username index exactly as it does across two pods.
+        await WeirStartup.BootstrapAdminAsync(
+            proxy, new AdminBootstrapOptions { Username = "bootstrap", Password = "a-strong-password" }, 1, logger);
+
+        var admin = Assert.Single(await store.GetAdminsAsync());
+        Assert.Equal("bootstrap", admin.Username);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Information && entry.Message.Contains("another instance", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_Real_Creation_Failure_Without_Admins_Still_Fails_Startup()
+    {
+        var store = await NewStoreAsync();
+        var proxy = DispatchProxy.Create<IControlPlaneStore, RacingStoreProxy>();
+        var racing = (RacingStoreProxy)(object)proxy;
+        racing.Inner = store;
+        racing.CreateFailure = new InvalidOperationException("storage offline");
+        var logger = new CapturingLogger();
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            WeirStartup.BootstrapAdminAsync(
+                proxy, new AdminBootstrapOptions { Username = "bootstrap", Password = "a-strong-password" }, 1, logger));
+
+        Assert.Equal("storage offline", thrown.Message);
+        Assert.Empty(await store.GetAdminsAsync());
+    }
+
+    /// <summary>
+    /// Delegates to a real store while letting a test stage the bootstrap race: hide the first admin
+    /// check after a rival wrote the account, or make creation fail while nobody exists.
+    /// </summary>
+    public class RacingStoreProxy : DispatchProxy
+    {
+        /// <summary>The real store every call is delegated to unless intercepted.</summary>
+        internal IControlPlaneStore Inner { get; set; } = null!;
+
+        /// <summary>When true, the first admin check inserts the rival account and reports none.</summary>
+        internal bool SimulateRivalOnFirstAdminCheck { get; set; }
+
+        /// <summary>When set, admin creation fails with this exception.</summary>
+        internal Exception? CreateFailure { get; set; }
+
+        /// <summary>Whether the rival account was already staged.</summary>
+        private bool _staged;
+
+        /// <inheritdoc />
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod!.Name == nameof(IControlPlaneStore.GetAdminsAsync) && SimulateRivalOnFirstAdminCheck && !_staged)
+            {
+                _staged = true;
+                Inner.CreateAdminAsync("bootstrap", PasswordHasher.Hash("a-strong-password", 1), AdminRoles.Admin).GetAwaiter().GetResult();
+                return Task.FromResult<IReadOnlyList<AdminUserInfo>>([]);
+            }
+
+            if (targetMethod.Name == nameof(IControlPlaneStore.CreateAdminAsync) && CreateFailure is not null)
+            {
+                return Task.FromException<AdminUserInfo>(CreateFailure);
+            }
+
+            try
+            {
+                return targetMethod.Invoke(Inner, args);
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is not null)
+            {
+                throw ex.InnerException;
+            }
+        }
     }
 
     /// <summary>An <see cref="ILogger"/> that records every message it is handed, for asserting on the log.</summary>

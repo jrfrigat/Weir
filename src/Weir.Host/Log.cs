@@ -16,6 +16,12 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Bootstrapped initial admin account '{username}'.")]
     public static partial void BootstrappedAdmin(ILogger logger, string username);
 
+    /// <summary>Logs that another instance won the bootstrap race and created the initial admin.</summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="username">The bootstrap admin username that already exists.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "Bootstrap admin '{username}' was created by another instance; continuing startup.")]
+    public static partial void BootstrapCreatedByAnotherInstance(ILogger logger, string username);
+
     /// <summary>Logs an unhandled data-plane error.</summary>
     /// <param name="logger">The logger.</param>
     /// <param name="exception">The unhandled exception.</param>

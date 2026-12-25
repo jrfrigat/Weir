@@ -1,8 +1,10 @@
+using System.Runtime.ExceptionServices;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Weir.Abstractions;
+using Weir.Contracts;
 using Weir.Core;
 using Weir.Host.Options;
 using Weir.Host.Security;
@@ -78,8 +80,37 @@ public static class WeirStartup
             return;
         }
 
-        await store.CreateAdminAsync(
-            username, PasswordHasher.Hash(password, passwordIterations), Weir.Contracts.AdminRoles.Admin);
-        Log.BootstrappedAdmin(logger, username);
+        try
+        {
+            await store.CreateAdminAsync(
+                username, PasswordHasher.Hash(password, passwordIterations), Weir.Contracts.AdminRoles.Admin);
+            Log.BootstrappedAdmin(logger, username);
+        }
+        catch (Exception exception)
+        {
+            // Several replicas starting at once can all see an empty admin table and race to insert
+            // the bootstrap account; the unique index on Username rejects all but one. If an admin
+            // now exists the goal is already met and startup continues; otherwise the failure is
+            // real and the original exception is rethrown unchanged.
+            IReadOnlyList<AdminUserInfo> current;
+            try
+            {
+                current = await store.GetAdminsAsync();
+            }
+            catch (Exception)
+            {
+                ExceptionDispatchInfo.Capture(exception).Throw();
+                throw;
+            }
+
+            if (current.Count > 0)
+            {
+                Log.BootstrapCreatedByAnotherInstance(logger, username);
+                return;
+            }
+
+            ExceptionDispatchInfo.Capture(exception).Throw();
+            throw;
+        }
     }
 }
