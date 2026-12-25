@@ -38,8 +38,25 @@ public sealed class CommandCenterTheme : ITheme
     /// </summary>
     public ITheme? Base => VisualStudioBase;
 
-    /// <inheritdoc />
-    public DesignTokens Design => VisualStudio.DesignReference;
+    /// <summary>
+    /// The Visual Studio design tokens with the Command Center tab treatment. FlareTabs in Weir use
+    /// <c>TabsVariant.Outlined</c> to opt out of the Visual Studio 2026 flowing document-tab stylesheet;
+    /// these tokens remove that variant's frame and fill and keep only the primary underline, so page
+    /// tabs look like the app-bar route tabs instead of outlined cards.
+    /// </summary>
+    public DesignTokens Design => VisualStudio.DesignReference with
+    {
+        Tabs = VisualStudio.DesignReference.Tabs with
+        {
+            ActiveColor = "var(--flare-color-primary)",
+            IndicatorColor = "var(--flare-color-primary)",
+            OutlinedStripBg = "transparent",
+            OutlinedTabRadius = "0px",
+            OutlinedBorderColor = "transparent",
+            OutlinedActiveBg = "transparent",
+            OutlinedIndicatorColor = "var(--flare-color-primary)",
+        },
+    };
 
     /// <inheritdoc />
     public string DefaultPaletteId => CommandCenterPalette.PaletteId;

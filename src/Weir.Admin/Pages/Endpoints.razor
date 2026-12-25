@@ -28,7 +28,7 @@
         <FlareAlert Severity="AlertSeverity.Error" Title="@AdminStrings.Common_ActionFailed">@_actionError</FlareAlert>
     }
 
-    <FlareTabs FillHeight ActiveIndex="_epTabIndex" ActiveIndexChanged="OnTabChangedAsync">
+    <FlareTabs Variant="TabsVariant.Outlined" FillHeight ActiveIndex="_epTabIndex" ActiveIndexChanged="OnTabChangedAsync">
         <FlareTab Label="@AdminStrings.Endpoints_TabEndpoints">
             @if (_endpoints is null)
             {

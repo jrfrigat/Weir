@@ -195,3 +195,7 @@ render them derive from `LocalizedPage`, which re-renders them on a switch. To a
 The UI uses a single fixed theme: the Visual Studio 2026 geometry recoloured with the **Command Center**
 palette (cyan on near-black, dark only). Flare's theme service applies it before the first paint, so
 there is no flash. The top navigation and status bar stay fixed while only the content scrolls.
+Route tabs in the app bar and `FlareTabs` on pages share one flat underline treatment: the bar
+carries the Flare tab classes directly, and the theme maps the outlined tab variant to transparent
+frame and fill with the primary underline, so content tabs stay visually part of the canvas rather
+than turning into the Visual Studio flowing document tabs.

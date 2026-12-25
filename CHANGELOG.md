@@ -46,7 +46,7 @@ All notable changes to this project are documented here. The format is based on
   Microsoft.IO.RecyclableMemoryStream 4.0.1, OpenTelemetry 1.22.0, Serilog.AspNetCore 11.0.1,
   Serilog.Sinks.File 8.0.0, StackExchange.Redis 3.6.0, Grpc 2.85.0, Testcontainers 4.17.0,
   xunit.runner.visualstudio 4.0.2 and Flare 0.74.1. Flare removed FlareLinkTabs in 0.61, so the
-  app-bar route tabs now use FlareNavLink with the tab bar classes, as Flare documents. The full
+  app-bar route tabs use the Flare tab classes directly in the top bar. The full
   Flare 0.56.0 to 0.74.1 range was rechecked: the admin now takes Flare's unkeyed grid rows,
   cached select/combobox options, top-layer dialogs, drawers and popovers, and palette-role
   Visual Studio chrome; its sortable string and numeric grid columns use FlareTypedColumn, the
@@ -57,6 +57,10 @@ All notable changes to this project are documented here. The format is based on
   plane: losing the insert race re-checks the admin table and continues instead of failing startup.
 - Documentation covers Kubernetes and Docker Swarm deployment, the split between restart-required
   and runtime-tunable settings, the `*_FILE` secret convention and cross-replica key propagation.
+- The app-bar route tabs and page `FlareTabs` use one flat underline look again: the top bar fills
+  the app-bar height without the side-navigation accent bar, and the Command Center theme makes
+  outlined tabs frameless with the primary underline, so the flowing Visual Studio document-tab
+  stylesheet no longer applies to them.
 
 ### Performance
 

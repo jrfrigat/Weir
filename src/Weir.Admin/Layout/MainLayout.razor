@@ -16,23 +16,25 @@
        bottom border by default, so the only thing left here is lifting its surface above the canvas, via
        the dedicated --flare-layout-appbar-bg token. *@
     <FlareLayoutAppBar Height="43px" Style="--flare-layout-appbar-bg:var(--flare-color-surface-container-low);">
-        <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.Medium" Style="width:100%;min-width:0;">
+        <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.Medium" Style="width:100%;min-width:0;height:100%;">
             <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall">
                 <WeirMark Size="1.6rem" />
                 <FlareText Element="span" Typo="TypographyScale.TitleMedium" Weight="FontWeight.Bold" Mono="true">weir</FlareText>
             </FlareStack>
             @* Shrinks and scrolls sideways in a narrow bar, so the language picker and the account menu stay on
-               screen on a phone. Flare removed FlareLinkTabs in 0.61; its documented replacement is route
-               links (FlareNavLink) carrying the tab bar classes in an own bar. *@
-            <nav class="flare-tabs__bar" style="flex:1 1 auto;min-width:0;">
-                <FlareNavLink Href="/" Match="NavMatchMode.Exact" Class="@TabClass("/")">@AdminStrings.Nav_Dashboard</FlareNavLink>
-                <FlareNavLink Href="/endpoints" Class="@TabClass("/endpoints")">@AdminStrings.Nav_Endpoints</FlareNavLink>
-                <FlareNavLink Href="/scopes" Class="@TabClass("/scopes")">@AdminStrings.Nav_Scopes</FlareNavLink>
-                <FlareNavLink Href="/keys" Class="@TabClass("/keys")">@AdminStrings.Nav_Keys</FlareNavLink>
-                <FlareNavLink Href="/admins" Class="@TabClass("/admins")">@AdminStrings.Nav_Admins</FlareNavLink>
-                <FlareNavLink Href="/logs" Class="@TabClass("/logs")">@AdminStrings.Nav_Logs</FlareNavLink>
-                <FlareNavLink Href="/audit" Class="@TabClass("/audit")">@AdminStrings.Nav_Audit</FlareNavLink>
-                <FlareNavLink Href="/settings" Class="@TabClass("/settings")">@AdminStrings.Nav_Settings</FlareNavLink>
+               screen on a phone. Flare removed FlareLinkTabs in 0.61; its tab contract stays the same, so the
+               route links carry the tab classes directly. FlareNavLink would also add the side-navigation
+               active bar, colour and 40px height, which breaks the app-bar tab underline. The item wrapper
+               keeps the tabs from shrinking on a narrow screen, exactly as FlareTabs does. *@
+            <nav class="flare-tabs__bar" style="flex:1 1 auto;min-width:0;height:100%;align-items:stretch;">
+                <span class="flare-tabs__item"><a href="/" class="@TabClass("/")" aria-current="@(IsTabActive("/") ? "page" : null)">@AdminStrings.Nav_Dashboard</a></span>
+                <span class="flare-tabs__item"><a href="/endpoints" class="@TabClass("/endpoints")" aria-current="@(IsTabActive("/endpoints") ? "page" : null)">@AdminStrings.Nav_Endpoints</a></span>
+                <span class="flare-tabs__item"><a href="/scopes" class="@TabClass("/scopes")" aria-current="@(IsTabActive("/scopes") ? "page" : null)">@AdminStrings.Nav_Scopes</a></span>
+                <span class="flare-tabs__item"><a href="/keys" class="@TabClass("/keys")" aria-current="@(IsTabActive("/keys") ? "page" : null)">@AdminStrings.Nav_Keys</a></span>
+                <span class="flare-tabs__item"><a href="/admins" class="@TabClass("/admins")" aria-current="@(IsTabActive("/admins") ? "page" : null)">@AdminStrings.Nav_Admins</a></span>
+                <span class="flare-tabs__item"><a href="/logs" class="@TabClass("/logs")" aria-current="@(IsTabActive("/logs") ? "page" : null)">@AdminStrings.Nav_Logs</a></span>
+                <span class="flare-tabs__item"><a href="/audit" class="@TabClass("/audit")" aria-current="@(IsTabActive("/audit") ? "page" : null)">@AdminStrings.Nav_Audit</a></span>
+                <span class="flare-tabs__item"><a href="/settings" class="@TabClass("/settings")" aria-current="@(IsTabActive("/settings") ? "page" : null)">@AdminStrings.Nav_Settings</a></span>
             </nav>
             <FlareSpacer />
             @* Session-expiry warning: the access token is refreshed reactively on a 401, so this only tells
