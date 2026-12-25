@@ -395,7 +395,7 @@ kubectl apply -f deploy/k8s/examples/endpoint-import-job.yaml
 
 ```sh
 printf '%s' 'replace-with-a-stable-secret-of-at-least-32-characters' | docker secret create weir_jwt_signing_key -
-# ... остальные секреты (control plane, m2, пароль админа, Redis) перечислены в runbook
+# ... остальные секреты (control plane, data connection, пароль админа, Redis) перечислены в runbook
 docker stack deploy -c deploy/swarm/docker-stack.yml weir
 docker stack services weir
 docker run --rm --network weir_weir curlimages/curl:8.11.1 -fsS http://weir:8081/health/ready

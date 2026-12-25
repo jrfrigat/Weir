@@ -8,7 +8,7 @@ only the endpoint API on port 8080; the admin surface on 8081 stays on the overl
 ## Prerequisites
 
 - a Docker Swarm cluster (`docker swarm init` on the manager);
-- a PostgreSQL control-plane database, Redis and the target data database(s) (e.g. `m2`) reachable
+- a PostgreSQL control-plane database, Redis and the target data database(s) (for example the `WeirDemo` sample database) reachable
   from the swarm nodes;
 - a recent image, e.g. `ghcr.io/jrfrigat/weir:4.0.0` (override with `WEIR_IMAGE`).
 
@@ -20,7 +20,7 @@ environment variables. Trailing line breaks are trimmed.
 ```sh
 printf '%s' 'replace-with-a-stable-secret-of-at-least-32-characters' | docker secret create weir_jwt_signing_key -
 printf '%s' 'Host=weir-control-pg;Port=5432;Database=weir_control;Username=weir;Password=replace;SSL Mode=Prefer' | docker secret create weir_control_plane_connection -
-printf '%s' 'Server=sqlserver;Database=m2;User Id=weir;Password=replace;TrustServerCertificate=True' | docker secret create weir_m2_connection -
+printf '%s' 'Server=sqlserver;Database=WeirDemo;User Id=weir;Password=replace;TrustServerCertificate=True' | docker secret create weir_default_connection -
 printf '%s' 'replace-with-a-strong-admin-password' | docker secret create weir_admin_password -
 printf '%s' 'redis:6379' | docker secret create weir_redis_connection -
 ```

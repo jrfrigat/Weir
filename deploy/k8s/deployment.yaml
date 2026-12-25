@@ -63,11 +63,11 @@ spec:
                 secretKeyRef:
                   name: weir-secrets
                   key: Weir__ControlPlane__ConnectionString
-            - name: Weir__DataConnections__m2__ConnectionString
+            - name: Weir__DataConnections__default__ConnectionString
               valueFrom:
                 secretKeyRef:
                   name: weir-secrets
-                  key: Weir__DataConnections__m2__ConnectionString
+                  key: Weir__DataConnections__default__ConnectionString
             - name: Weir__Admin__Password
               valueFrom:
                 secretKeyRef:

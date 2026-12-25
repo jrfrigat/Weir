@@ -13,7 +13,7 @@ Ingress hosts. Long-running streaming calls drain for up to 950 s.
 - Redis for the shared response cache and rate limiter (optional: remove
   `Weir__ResponseCache__Provider` and the Redis connection secret keys to run per-pod Memory cache
   and in-memory limiter);
-- the target data database(s), e.g. `m2`;
+- the target data database(s), for example the sample `WeirDemo` database from `samples/`;
 - ingress-nginx with a TLS certificate for both hosts.
 
 ## 1. Secrets and settings
@@ -36,7 +36,7 @@ Ingress hosts. Long-running streaming calls drain for up to 950 s.
      `X-Forwarded-For` and a forwarded client certificate are trusted;
    - `Weir__ResponseCache__Redis__Namespace` - a unique installation name hiding this cache from
      other deployments sharing Redis;
-   - the admin username and data-connection provider (`m2` by default).
+   - the admin username and data-connection provider (`default` in the example).
 3. Edit `ingress.yaml`: hosts and TLS secret names.
 
 ## 2. Apply

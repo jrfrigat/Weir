@@ -8,7 +8,7 @@ endpoint API на порту 8080; admin-поверхность на 8081 ост
 ## Предусловия
 
 - кластер Docker Swarm (`docker swarm init` на менеджере);
-- БД control plane PostgreSQL, Redis и целевые базы данных (например, `m2`), доступные с узлов
+- БД control plane PostgreSQL, Redis и целевые базы данных (например, тестовая `WeirDemo`), доступные с узлов
   swarm;
 - свежий образ, например `ghcr.io/jrfrigat/weir:4.0.0` (переопределяется через `WEIR_IMAGE`).
 
@@ -20,7 +20,7 @@ endpoint API на порту 8080; admin-поверхность на 8081 ост
 ```sh
 printf '%s' 'replace-with-a-stable-secret-of-at-least-32-characters' | docker secret create weir_jwt_signing_key -
 printf '%s' 'Host=weir-control-pg;Port=5432;Database=weir_control;Username=weir;Password=replace;SSL Mode=Prefer' | docker secret create weir_control_plane_connection -
-printf '%s' 'Server=sqlserver;Database=m2;User Id=weir;Password=replace;TrustServerCertificate=True' | docker secret create weir_m2_connection -
+printf '%s' 'Server=sqlserver;Database=WeirDemo;User Id=weir;Password=replace;TrustServerCertificate=True' | docker secret create weir_default_connection -
 printf '%s' 'replace-with-a-strong-admin-password' | docker secret create weir_admin_password -
 printf '%s' 'redis:6379' | docker secret create weir_redis_connection -
 ```

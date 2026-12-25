@@ -38,18 +38,18 @@ services:
       Weir__ResponseCache__Provider: "Redis"
       Weir__ResponseCache__Redis__Namespace: "weir"
       Weir__Admin__Username: "admin"
-      Weir__DataConnections__m2__Provider: "SqlServer"
+      Weir__DataConnections__default__Provider: "SqlServer"
       # Swarm secrets are files under /run/secrets; *_FILE reads them once at startup.
       Weir__Jwt__SigningKey_FILE: /run/secrets/weir_jwt_signing_key
       Weir__ControlPlane__ConnectionString_FILE: /run/secrets/weir_control_plane_connection
-      Weir__DataConnections__m2__ConnectionString_FILE: /run/secrets/weir_m2_connection
+      Weir__DataConnections__default__ConnectionString_FILE: /run/secrets/weir_default_connection
       Weir__Admin__Password_FILE: /run/secrets/weir_admin_password
       Weir__RateLimit__RedisConnectionString_FILE: /run/secrets/weir_redis_connection
       Weir__ResponseCache__Redis__ConnectionString_FILE: /run/secrets/weir_redis_connection
     secrets:
       - weir_jwt_signing_key
       - weir_control_plane_connection
-      - weir_m2_connection
+      - weir_default_connection
       - weir_admin_password
       - weir_redis_connection
     healthcheck:
@@ -102,7 +102,7 @@ secrets:
     external: true
   weir_control_plane_connection:
     external: true
-  weir_m2_connection:
+  weir_default_connection:
     external: true
   weir_admin_password:
     external: true

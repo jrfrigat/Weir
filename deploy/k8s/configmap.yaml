@@ -42,7 +42,7 @@ data:
   Weir__ResponseCache__Redis__Namespace: "weir"
 
   Weir__Admin__Username: "admin"
-  Weir__DataConnections__m2__Provider: "SqlServer"
+  Weir__DataConnections__default__Provider: "SqlServer"
 
   # Fleet-wide metrics and traces: point OTLP at your collector (optional).
   # OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
