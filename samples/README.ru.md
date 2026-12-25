@@ -65,12 +65,12 @@
 ## CLI-клиент
 
 `client/Weir.Sample.Client` - небольшое консольное приложение (`weir-sample`) на
-[Spectre.Console](https://spectreconsole.net/), которое вызывает endpoint widgets и умеет нагружать
-любой endpoint. Оно ходит через поставляемый пакет-клиент
-[`FrigaT.Weir.Client`](../docs/ru/client.md) (`src/client/Weir.Client`), а ключ передаёт в
-`X-Api-Key`: прогон sample проверяет именно тот пакет, который взял бы настоящий потребитель, и печатает
-то, что этот пакет сделал из ответа шлюза. Удобно для быстрого smoke-теста или замера пропускной
-способности после изменений.
+[Spectre.Console](https://spectreconsole.net/), которое вызывает endpoint widgets, умеет нагружать
+любой endpoint и показывает один и тот же `call` через HTTP, gRPC и WebSocket. Типизированные команды
+ходят через поставляемый пакет-клиент [`FrigaT.Weir.Client`](../docs/ru/client.md)
+(`src/client/Weir.Client`), а ключ передают в `X-Api-Key`: прогон sample проверяет именно тот пакет,
+который взял бы настоящий потребитель, и печатает то, что этот пакет сделал из ответа шлюза. Удобно для
+быстрого smoke-теста или замера пропускной способности после изменений.
 
 ### Интерактивный режим
 
@@ -111,6 +111,43 @@ dotnet run -- create Bolt 1.50
 dotnet run -- import --item Nut:0.25 --item Washer:0.10
 dotnet run -- help                        # полный справочник команд и опций
 ```
+
+### Транспорты (REST, gRPC, WebSocket)
+
+Один CLI покрывает все три двери data plane через команду `call`; типизированные команды выше остаются
+на HTTP через `FrigaT.Weir.Client`.
+
+- `--transport http` (по умолчанию, алиас `rest`): HTTP-вызов через `FrigaT.Weir.Client`, `X-Api-Key`.
+- `--transport grpc`: сгенерированный клиент `WeirGateway` (`Grpc.Net.Client` +
+  `src/Weir.Host/Protos/weir.proto`), API-ключ в метаданных `x-api-key`.
+- `--transport ws` (алиас `websocket`): сессия `ClientWebSocket` на `/ws`, ключ на рукопожатии,
+  переиспользуется между вызовами в интерактивном режиме.
+- `--stream`: показывает gRPC-чанки (`InvokeStream`), чтение тела HTTP
+  (`HttpCompletionOption.ResponseHeadersRead`) или фрагменты WebSocket по мере прихода.
+- `--grpc-url` / `WEIR_GRPC_URL`: адрес gRPC; по умолчанию явный `--url`, иначе
+  `http://localhost:5001`. Открытому gRPC нужен отдельный HTTP/2-порт; см.
+  [Транспорты](../docs/ru/transports.md).
+- `--ws-url` / `WEIR_WS_URL`: URL WebSocket; по умолчанию `--url` со схемой ws/wss и путём `/ws`.
+- Флаги `transports` эндпоинта должны включать выбранную дверь: `1` HTTP, `2` gRPC, `4` WebSocket,
+  `7` все три.
+
+```sh
+export WEIR_URL=http://localhost:8080
+export WEIR_API_KEY=weir_...
+export WEIR_GRPC_URL=http://localhost:5001
+dotnet run -- call products                                      # HTTP
+dotnet run -- call products --transport grpc                     # gRPC Invoke
+dotnet run -- call products --transport ws                       # кадр WebSocket
+dotnet run -- call "products/by-id?id=2" --transport grpc        # query-map для gRPC/WebSocket
+dotnet run -- call inventory/adjust -X POST -b '{"productId":1,"delta":0}' --transport ws
+dotnet run -- call products --transport grpc --stream            # чанки InvokeStream
+dotnet run -- --url http://localhost:8080 --api-key weir_... --transport ws   # оболочка с ws по умолчанию
+```
+
+C#-примеры лежат в `Transports.cs`: `GrpcGateway` (protobuf-клиент и метаданные), `WebSocketGateway`
+(JSON-кадры запроса/ответа через `ClientWebSocket`) и `HttpRawGateway` (потоковое чтение через
+`HttpClient`). Ошибки приходят по правилам транспорта: код статуса gRPC с detail, кадр ошибки
+WebSocket со статусом и объектом error, problem+json для HTTP.
 
 ### Команды demo / orders
 

@@ -159,6 +159,31 @@ Give gRPC its own port with Kestrel's own configuration - no Weir setting is inv
 Then `/api`, `/ws` and the admin UI are on 5000 and gRPC is on 5001. The same fields as environment
 variables: `Kestrel__Endpoints__Grpc__Url` and `Kestrel__Endpoints__Grpc__Protocols`.
 
+## Samples
+
+`samples/client/Weir.Sample.Client` (`weir-sample`) shows all three doors through one CLI; C# code for
+gRPC, WebSocket and raw HTTP streaming is in `Transports.cs`.
+
+```sh
+export WEIR_URL=http://localhost:8080
+export WEIR_API_KEY=weir_...
+export WEIR_GRPC_URL=http://localhost:5001
+dotnet run --project samples/client/Weir.Sample.Client -- call products
+dotnet run --project samples/client/Weir.Sample.Client -- call products --transport grpc
+dotnet run --project samples/client/Weir.Sample.Client -- call products --transport ws
+dotnet run --project samples/client/Weir.Sample.Client -- call products --transport grpc --stream
+```
+
+- `--transport http|grpc|ws`: `http` (alias `rest`) uses `FrigaT.Weir.Client`; `grpc` uses the
+  generated `WeirGateway` client with `x-api-key` metadata; `ws` (alias `websocket`) uses a
+  `ClientWebSocket` session at `/ws` reused across calls. Env: `WEIR_TRANSPORT`; default `http`.
+- `--grpc-url` / `WEIR_GRPC_URL`: gRPC address; default explicit `--url`, otherwise
+  `http://localhost:5001`.
+- `--ws-url` / `WEIR_WS_URL`: WebSocket URL; default `ws`/`wss` from `--url` plus `/ws`.
+- `--stream`: prints gRPC chunks, HTTP body reads or WebSocket fragments as they arrive.
+- Endpoint `transports` must include the selected door: `1` HTTP, `2` gRPC, `4` WebSocket, `7` all.
+- Typed CLI commands (`products`, `orders`, `create`, `load`, `stream`, `stream-list`) call HTTP.
+
 ## Which door for which caller
 
 - A browser, a script, curl, anything that reads an OpenAPI document: **HTTP**.

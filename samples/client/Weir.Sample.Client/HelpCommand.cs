@@ -39,7 +39,7 @@ internal static class HelpCommand
         var general = new Table { Border = TableBorder.Rounded, Title = new TableTitle("general") };
         general.AddColumn("command");
         general.AddColumn("description");
-        general.AddRow("call <route> [[-X M]] [[-b JSON]]", "Call any endpoint and print the raw envelope.");
+        general.AddRow("call <route> [[-X M]] [[-b JSON]] [[-T http|grpc|ws]] [[--stream]]", "Call any endpoint over the selected transport and print the response.");
         general.AddRow("load [[options]]", "Load-test an endpoint (throughput and latency percentiles).");
         general.AddRow("demo [[customerId]]", "Guided tour of the demo endpoints, ending with the streaming check.");
         general.AddRow("stream [[options]]", "Check a response streams end to end (demo: GET /api/stream).");
@@ -54,6 +54,10 @@ internal static class HelpCommand
         options.AddColumn("description");
         options.AddRow("-u, --url <URL>", "Host base URL. Env: WEIR_URL. Default: http://localhost:8080");
         options.AddRow("-k, --api-key <KEY>", "API key for the X-Api-Key header. Env: WEIR_API_KEY");
+        options.AddRow("-T, --transport <NAME>", "Default transport for call: http (rest), grpc or ws (websocket). Env: WEIR_TRANSPORT. Default: http.");
+        options.AddRow("--grpc-url <URL>", "gRPC address. Env: WEIR_GRPC_URL. Default: --url when set, otherwise http://localhost:5001.");
+        options.AddRow("--ws-url <URL>", "WebSocket URL. Env: WEIR_WS_URL. Default: derived from --url (ws://.../ws).");
+        options.AddRow("--stream", "call option: observe gRPC chunks, HTTP body reads or WebSocket fragments as they arrive.");
         AnsiConsole.Write(options);
 
         var load = new Table { Border = TableBorder.Rounded, Title = new TableTitle("load options") };
@@ -94,6 +98,13 @@ internal static class HelpCommand
         AnsiConsole.MarkupLine("[grey]  weir-sample demo                 # full tour, ending with the streaming check[/]");
         AnsiConsole.MarkupLine("[grey]  weir-sample stream --batches 5 --rows 500 --delay 1000 --compress[/]");
         AnsiConsole.MarkupLine("[grey]  weir-sample stream-list --batches 5 --rows 500 --delay 1000   # rows appear batch by batch[/]");
+        AnsiConsole.WriteLine();
+        AnsiConsole.MarkupLine("[bold]Transports[/] (the call command; endpoint Transports must include the chosen door):");
+        AnsiConsole.MarkupLine("[grey]  weir-sample call products                              # HTTP via FrigaT.Weir.Client[/]");
+        AnsiConsole.MarkupLine("[grey]  weir-sample call products --transport grpc --grpc-url http://localhost:5001[/]");
+        AnsiConsole.MarkupLine("[grey]  weir-sample call products --transport ws       # wss://... from https URL[/]");
+        AnsiConsole.MarkupLine("[grey]  weir-sample call \"stream?batches=5&rowsPerBatch=50&delayMs=200\" --transport grpc --stream[/]");
+        AnsiConsole.MarkupLine("[grey]  weir-sample --url http://localhost:8080 --api-key weir_... --transport ws   # shell with ws default[/]");
         return 0;
     }
 

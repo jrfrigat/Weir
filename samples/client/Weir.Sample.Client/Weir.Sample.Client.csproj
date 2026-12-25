@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Sample console client and load tester for a running Weir host. It calls the data plane over HTTP
-    (X-Api-Key) exactly as any external consumer would, against the "widgets" schema in
-    samples/sqlserver/schema.sql. It is a learning / smoke-test tool, not a shipped product: it is not
+    Sample console client, load tester and transport examples for a running Weir host. Typed commands
+    call the data plane over HTTP (X-Api-Key) through the shipped Weir.Client package; the generic
+    call command also shows the same call over gRPC (Grpc.Net.Client + the proto contract) and
+    WebSocket (ClientWebSocket). It is a learning / smoke-test tool, not a shipped product: it is not
     packed to NuGet and not included in the container image, but it builds in the solution so it stays
-    compatible with the response envelope.
+    compatible with the response envelope and its transport contracts.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -26,6 +27,15 @@
 
   <ItemGroup>
     <PackageReference Include="Spectre.Console" />
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Net.Client" />
+    <PackageReference Include="Grpc.Tools" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The sample generates its own typed client from the same contract the host serves; nothing is
+         copied into samples so the example cannot drift from src/Weir.Host/Protos/weir.proto. -->
+    <Protobuf Include="..\..\..\src\Weir.Host\Protos\weir.proto" GrpcServices="Client" Link="Protos\weir.proto" />
   </ItemGroup>
 
 </Project>

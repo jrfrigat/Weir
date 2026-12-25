@@ -10,6 +10,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- `samples/client` CLI (`weir-sample`) now shows the same `call` over all three data-plane transports:
+  `--transport http|grpc|ws` (`rest`/`websocket` aliases), `--grpc-url` / `WEIR_GRPC_URL`, derived or
+  explicit `--ws-url` / `WEIR_WS_URL`, and `--stream` to observe gRPC chunks, raw HTTP body reads or
+  WebSocket fragments. C# examples are in `Transports.cs`: generated gRPC client from
+  `src/Weir.Host/Protos/weir.proto` with `x-api-key` metadata, a reusable `ClientWebSocket` session
+  with JSON request/reply frames, and raw streaming `HttpClient`; typed CLI commands remain HTTP
+  through `FrigaT.Weir.Client`. Samples and transports docs updated with commands and transport flags.
 - Kubernetes (`deploy/k8s`, kustomize) and Docker Swarm (`deploy/swarm/docker-stack.yml`) deployment
   kits for multi-replica operation on a shared PostgreSQL or SQL Server control plane and Redis,
   with separate data-plane and admin Services, probes, graceful drain, PDB/NetworkPolicy, example

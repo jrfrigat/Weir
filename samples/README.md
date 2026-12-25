@@ -66,11 +66,11 @@ error handling with THROW.
 ## CLI sample client
 
 `client/Weir.Sample.Client` is a small console app (`weir-sample`) built on
-[Spectre.Console](https://spectreconsole.net/) that calls the widgets endpoints and can load-test any
-endpoint. It goes through the shipped client package,
-[`FrigaT.Weir.Client`](../docs/en/client.md) (`src/client/Weir.Client`), with the API key in
-`X-Api-Key` - running the sample exercises the package a real consumer would take, and what it prints is
-what that package makes of the gateway. Useful for a quick smoke test or a throughput check after a
+[Spectre.Console](https://spectreconsole.net/) that calls the widgets endpoints, can load-test any
+endpoint and shows the same `call` over HTTP, gRPC and WebSocket. Typed commands go through the shipped
+client package, [`FrigaT.Weir.Client`](../docs/en/client.md) (`src/client/Weir.Client`), with the API key
+in `X-Api-Key` - running the sample exercises the package a real consumer would take, and what it prints
+is what that package makes of the gateway. Useful for a quick smoke test or a throughput check after a
 change.
 
 ### Interactive mode
@@ -112,6 +112,42 @@ dotnet run -- create Bolt 1.50
 dotnet run -- import --item Nut:0.25 --item Washer:0.10
 dotnet run -- help                        # full command and option reference
 ```
+
+### Transports (REST, gRPC, WebSocket)
+
+One CLI covers all three data-plane doors through the `call` command; typed commands above stay HTTP
+through `FrigaT.Weir.Client`.
+
+- `--transport http` (default, alias `rest`): HTTP call through `FrigaT.Weir.Client`, `X-Api-Key`.
+- `--transport grpc`: generated `WeirGateway` client (`Grpc.Net.Client` + `src/Weir.Host/Protos/weir.proto`),
+  API key in `x-api-key` call metadata.
+- `--transport ws` (alias `websocket`): `ClientWebSocket` session at `/ws`, API key on the handshake,
+  reused across calls in interactive mode.
+- `--stream`: observes gRPC chunks (`InvokeStream`), raw HTTP body reads
+  (`HttpCompletionOption.ResponseHeadersRead`) or WebSocket fragments, printing each piece as it arrives.
+- `--grpc-url` / `WEIR_GRPC_URL`: gRPC address; defaults to an explicit `--url`, otherwise
+  `http://localhost:5001`. Cleartext gRPC needs its own HTTP/2 port; see
+  [Transports](../docs/en/transports.md).
+- `--ws-url` / `WEIR_WS_URL`: WebSocket URL; defaults to `--url` with ws/wss scheme and `/ws` path.
+- Endpoint `transports` flags must include the selected door: `1` HTTP, `2` gRPC, `4` WebSocket, `7` all.
+
+```sh
+export WEIR_URL=http://localhost:8080
+export WEIR_API_KEY=weir_...
+export WEIR_GRPC_URL=http://localhost:5001
+dotnet run -- call products                                      # HTTP
+dotnet run -- call products --transport grpc                     # gRPC Invoke
+dotnet run -- call products --transport ws                       # WebSocket frame
+dotnet run -- call "products/by-id?id=2" --transport grpc        # query map for gRPC/WebSocket
+dotnet run -- call inventory/adjust -X POST -b '{"productId":1,"delta":0}' --transport ws
+dotnet run -- call products --transport grpc --stream            # InvokeStream chunks
+dotnet run -- --url http://localhost:8080 --api-key weir_... --transport ws   # shell with ws default
+```
+
+C# examples live in `Transports.cs`: `GrpcGateway` (protobuf client and metadata), `WebSocketGateway`
+(request/reply JSON frames over `ClientWebSocket`) and `HttpRawGateway` (streaming `HttpClient` reads).
+Errors map to the transport: gRPC status code with detail, WebSocket error frame with status and error
+object, HTTP problem+json.
 
 ### Demo / orders commands
 

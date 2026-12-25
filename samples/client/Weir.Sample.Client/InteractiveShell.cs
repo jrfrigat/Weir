@@ -17,7 +17,7 @@ internal static class InteractiveShell
     /// <returns>The process exit code (0).</returns>
     public static async Task<int> RunAsync(Session session)
     {
-        AnsiConsole.MarkupLine($"[bold]weir-sample[/] interactive - connected to [cyan]{Markup.Escape(session.Url)}[/]");
+        AnsiConsole.MarkupLine($"[bold]weir-sample[/] interactive - connected to [cyan]{Markup.Escape(session.Url)}[/] (call transport: {TransportNames.Display(session.Transport)})");
         AnsiConsole.MarkupLine("[grey]Commands: list, get, create, import, products, product, orders, order, create-order, customer-stats, call, load, demo, stream. Type 'help' for details, 'exit' to quit.[/]");
         AnsiConsole.WriteLine();
 

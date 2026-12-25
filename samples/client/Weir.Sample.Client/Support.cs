@@ -21,11 +21,70 @@ internal static class Connection
     /// <summary>The default host URL when neither the option nor the environment variable is set.</summary>
     private const string DefaultUrl = "http://localhost:8080";
 
+    /// <summary>Default gRPC address when no URL is supplied: the cleartext HTTP/2 port from the docs.</summary>
+    private const string DefaultGrpcUrl = "http://localhost:5001";
+
     /// <summary>Resolves the host base URL from <c>--url</c>, the <c>WEIR_URL</c> variable, or the default.</summary>
     /// <param name="args">Parsed arguments.</param>
     /// <returns>The base URL.</returns>
     public static string ResolveUrl(CliArgs args) =>
         args.Option("-u", "--url") ?? EnvOrNull("WEIR_URL") ?? DefaultUrl;
+
+    /// <summary>
+    /// Resolves the gRPC address from <c>--grpc-url</c>, the <c>WEIR_GRPC_URL</c> variable, an explicit
+    /// <c>--url</c> (one TLS port serves all transports), or the default cleartext gRPC port.
+    /// </summary>
+    /// <param name="args">Parsed arguments.</param>
+    /// <returns>The gRPC address.</returns>
+    public static string ResolveGrpcUrl(CliArgs args)
+    {
+        var explicitHost = args.Option("-u", "--url") ?? EnvOrNull("WEIR_URL");
+        return args.Option("--grpc-url") ?? EnvOrNull("WEIR_GRPC_URL") ?? explicitHost ?? DefaultGrpcUrl;
+    }
+
+    /// <summary>
+    /// Resolves the WebSocket URL from <c>--ws-url</c>, the <c>WEIR_WS_URL</c> variable, or the HTTP
+    /// base URL with its scheme changed to ws/wss and <c>/ws</c> as the path.
+    /// </summary>
+    /// <param name="args">Parsed arguments.</param>
+    /// <returns>The WebSocket URL.</returns>
+    /// <exception cref="WeirCliException">The base URL cannot be converted to a WebSocket URL.</exception>
+    public static string ResolveWsUrl(CliArgs args)
+    {
+        var explicitWs = args.Option("--ws-url") ?? EnvOrNull("WEIR_WS_URL");
+        if (explicitWs is not null)
+        {
+            return explicitWs;
+        }
+
+        var http = ResolveUrl(args);
+        if (!Uri.TryCreate(http, UriKind.Absolute, out var uri))
+        {
+            throw new WeirCliException($"Invalid URL '{http}'.");
+        }
+
+        var scheme = uri.Scheme.ToLowerInvariant() switch
+        {
+            "http" => "ws",
+            "https" => "wss",
+            "ws" or "wss" => uri.Scheme.ToLowerInvariant(),
+            _ => throw new WeirCliException($"Cannot derive a WebSocket URL from '{http}'. Pass --ws-url."),
+        };
+        var builder = new UriBuilder(uri)
+        {
+            Scheme = scheme,
+            Path = uri.AbsolutePath.TrimEnd('/') + "/ws",
+            Query = string.Empty,
+        };
+        return builder.Uri.ToString();
+    }
+
+    /// <summary>Resolves the default transport from <c>--transport</c>, <c>WEIR_TRANSPORT</c>, or HTTP.</summary>
+    /// <param name="args">Parsed arguments.</param>
+    /// <returns>The transport kind.</returns>
+    /// <exception cref="WeirCliException">The transport name is not recognized.</exception>
+    public static TransportKind ResolveTransport(CliArgs args) =>
+        TransportNames.Parse(args.Option("-T", "--transport") ?? EnvOrNull("WEIR_TRANSPORT"));
 
     /// <summary>Resolves the API key from <c>--api-key</c> or the <c>WEIR_API_KEY</c> variable.</summary>
     /// <param name="args">Parsed arguments.</param>
@@ -193,23 +252,53 @@ internal static class Output
     /// <param name="problem">The exception the package threw; its message is the problem's <c>detail</c>,
     /// which for a database failure is the SQL error text.</param>
     /// <returns>The process exit code (1).</returns>
-    public static int Fail(WeirApiException problem)
+    public static int Fail(WeirApiException problem) =>
+        Problem((int)problem.Status, problem.Title, problem.Message);
+
+    /// <summary>Prints a refusal in the common shape and returns exit code 1.</summary>
+    /// <param name="status">The HTTP-shaped status code.</param>
+    /// <param name="title">Short reason, or null for the fallback.</param>
+    /// <param name="detail">Longer reason, or null.</param>
+    /// <param name="label">Transport label shown before the status code.</param>
+    /// <returns>The process exit code (1).</returns>
+    public static int Problem(int status, string? title, string? detail, string label = "HTTP")
     {
-        AnsiConsole.MarkupLine($"[red]HTTP {(int)problem.Status}[/] - {Markup.Escape(problem.Title ?? "Request failed")}");
-        if (!string.IsNullOrWhiteSpace(problem.Message))
+        AnsiConsole.MarkupLine($"[red]{Markup.Escape(label)} {status}[/] - {Markup.Escape(title ?? "Request failed")}");
+        if (!string.IsNullOrWhiteSpace(detail))
         {
-            AnsiConsole.MarkupLine($"[grey]{Markup.Escape(problem.Message)}[/]");
+            AnsiConsole.MarkupLine($"[grey]{Markup.Escape(detail)}[/]");
         }
 
         return 1;
     }
 
+    /// <summary>Pretty-prints a JSON string, or returns it unchanged when it is not valid JSON.</summary>
+    /// <param name="json">The JSON text.</param>
+    /// <returns>Indented JSON when it parses, otherwise the input.</returns>
+    public static string PrettyJson(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return JsonSerializer.Serialize(document.RootElement, Pretty);
+        }
+        catch (JsonException)
+        {
+            return json;
+        }
+    }
+
     /// <summary>Pretty-prints the envelope inside a bordered panel.</summary>
     /// <param name="result">The envelope to render.</param>
-    public static void Envelope(WeirResult result) =>
-        AnsiConsole.Write(new Panel(Markup.Escape(JsonSerializer.Serialize(result, Pretty)))
+    public static void Envelope(WeirResult result) => RawEnvelope(JsonSerializer.Serialize(result, Pretty));
+
+    /// <summary>Pretty-prints a raw JSON envelope or frame inside a bordered panel.</summary>
+    /// <param name="json">The raw JSON text.</param>
+    /// <param name="header">Panel header text.</param>
+    public static void RawEnvelope(string json, string header = "envelope") =>
+        AnsiConsole.Write(new Panel(Markup.Escape(PrettyJson(json)))
         {
-            Header = new PanelHeader("[green]envelope[/]"),
+            Header = new PanelHeader($"[green]{Markup.Escape(header)}[/]"),
             Border = BoxBorder.Rounded,
         });
 }

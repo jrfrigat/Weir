@@ -67,6 +67,8 @@
          comes with Grpc.AspNetCore and generates the service base from Protos/weir.proto at build. -->
     <PackageVersion Include="Grpc.AspNetCore" Version="2.85.0" />
     <PackageVersion Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageVersion Include="Grpc.Tools" Version="2.85.0" />
+    <PackageVersion Include="Google.Protobuf" Version="3.36.2" />
   </ItemGroup>
   <ItemGroup Label="Samples">
     <!-- Rich console rendering for the sample CLI client / load tester (samples/client). The 0.x line

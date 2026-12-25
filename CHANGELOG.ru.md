@@ -10,6 +10,14 @@
 
 ### Добавлено
 
+- CLI в `samples/client` (`weir-sample`) теперь показывает один и тот же `call` через все три
+  транспорта data plane: `--transport http|grpc|ws` (алиасы `rest`/`websocket`), `--grpc-url` /
+  `WEIR_GRPC_URL`, производный или явный `--ws-url` / `WEIR_WS_URL` и `--stream` для наблюдения
+  gRPC-чанков, чтения тела HTTP или фрагментов WebSocket. C#-примеры лежат в `Transports.cs`:
+  сгенерированный gRPC-клиент из `src/Weir.Host/Protos/weir.proto` с метаданными `x-api-key`,
+  переиспользуемая сессия `ClientWebSocket` с JSON-кадрами запроса/ответа и потоковое чтение
+  `HttpClient`; типизированные команды CLI остаются на HTTP через `FrigaT.Weir.Client`. Документация
+  samples и transports обновлена командами и флагами транспортов.
 - Комплекты развёртывания Kubernetes (`deploy/k8s`, kustomize) и Docker Swarm
   (`deploy/swarm/docker-stack.yml`) для multi-replica работы на общей БД control plane (PostgreSQL или
   SQL Server) и Redis: отдельные Service для data plane и admin, пробы, graceful drain,

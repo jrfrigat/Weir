@@ -92,7 +92,7 @@ src/
 tests/
 docs/                        en/ and ru/ documentation
 build/                       Dockerfile, CI
-samples/                     Example schemas + endpoint seeds, and a CLI client / load tester
+samples/                     Example schemas + endpoint seeds, CLI client / load tester, HTTP/gRPC/WebSocket examples
 ```
 
 ## API contract (summary)

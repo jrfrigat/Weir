@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Net.WebSockets;
 using System.Text.Json;
+using Grpc.Core;
 using Spectre.Console;
 
 namespace Weir.Sample.Client;
@@ -158,42 +160,227 @@ internal static class ImportCommand
     }
 }
 
-/// <summary>The <c>call</c> command: call any route with an optional body and print the raw envelope.</summary>
+/// <summary>
+/// The <c>call</c> command: call any route over HTTP, gRPC or WebSocket with an optional body and print
+/// the response. HTTP uses the shipped package client; gRPC and WebSocket show the same call through their
+/// contracts. <c>--stream</c> observes chunks or fragments as they arrive.
+/// </summary>
 internal static class CallCommand
 {
     /// <summary>Runs the command.</summary>
     /// <param name="session">The active session.</param>
-    /// <param name="args">The command arguments (positional route; -X method; -b body or -f file).</param>
+    /// <param name="args">The command arguments (positional route; -X method; -b body or -f file;
+    /// -T transport; --stream).</param>
     /// <returns>The process exit code.</returns>
     public static async Task<int> RunAsync(Session session, CliArgs args)
     {
-        var route = args.Positional(0) ?? throw new WeirCliException("Usage: call <route> [-X METHOD] [-b JSON | -f FILE]");
+        var route = args.Positional(0)
+            ?? throw new WeirCliException("Usage: call <route> [-X METHOD] [-b JSON | -f FILE] [-T http|grpc|ws] [--stream]");
         var method = (args.Option("-X", "--method") ?? "GET").ToUpperInvariant();
+        var body = await ResolveBodyAsync(args);
 
-        var body = args.Option("-b", "--body");
-        var bodyFile = args.Option("-f", "--body-file");
-        if (bodyFile is not null)
+        // The HTTP package takes parameters as an object and the body arrives as JSON text: parsing it
+        // first keeps it an object. gRPC and WebSocket carry the object text themselves.
+        var parameters = Gateway.ParseBody(body);
+        var rawBody = parameters?.GetRawText();
+        var transport = args.Option("-T", "--transport") is { } name
+            ? TransportNames.Parse(name)
+            : session.Transport;
+        var stream = args.Flag("--stream");
+        Action<StreamChunk>? onChunk = stream ? PrintChunk : null;
+
+        return transport switch
         {
-            if (!File.Exists(bodyFile))
+            TransportKind.Grpc => await CallGrpcAsync(session, route, method, rawBody, stream, onChunk),
+            TransportKind.WebSocket => await CallWebSocketAsync(session, route, method, rawBody, onChunk),
+            _ => await CallHttpAsync(session, route, method, parameters, rawBody, stream, onChunk),
+        };
+    }
+
+    /// <summary>Reads the body from <c>-b/--body</c> or the file named by <c>-f/--body-file</c>.</summary>
+    /// <param name="args">The command arguments.</param>
+    /// <returns>The body text, or null when none was supplied.</returns>
+    /// <exception cref="WeirCliException">The body file does not exist.</exception>
+    private static async Task<string?> ResolveBodyAsync(CliArgs args)
+    {
+        var bodyFile = args.Option("-f", "--body-file");
+        if (bodyFile is null)
+        {
+            return args.Option("-b", "--body");
+        }
+
+        if (!File.Exists(bodyFile))
+        {
+            throw new WeirCliException($"Body file not found: {bodyFile}");
+        }
+
+        return await File.ReadAllTextAsync(bodyFile, CancellationToken.None);
+    }
+
+    /// <summary>Calls the route over HTTP; with <c>--stream</c> reads the body bytes as they arrive.</summary>
+    /// <param name="session">The active session.</param>
+    /// <param name="route">The route with its query string.</param>
+    /// <param name="method">The HTTP method.</param>
+    /// <param name="parameters">Parsed JSON body parameters, or null.</param>
+    /// <param name="rawBody">The body text, or null.</param>
+    /// <param name="stream">Whether to stream the response body with raw HttpClient.</param>
+    /// <param name="onChunk">Chunk callback for streaming mode.</param>
+    /// <returns>The process exit code.</returns>
+    private static async Task<int> CallHttpAsync(
+        Session session,
+        string route,
+        string method,
+        JsonElement? parameters,
+        string? rawBody,
+        bool stream,
+        Action<StreamChunk>? onChunk)
+    {
+        if (!stream)
+        {
+            var result = await Gateway.TryAsync(
+                () => Gateway.SendAsync(session.Client, method, Session.Api(route), parameters));
+            if (result is null)
             {
-                throw new WeirCliException($"Body file not found: {bodyFile}");
+                return 1;
             }
 
-            body = await File.ReadAllTextAsync(bodyFile, CancellationToken.None);
+            Output.Envelope(result);
+            return 0;
         }
 
-        // The package takes the parameters as an object, and the body arrives as JSON text: parsing it
-        // first is what keeps it an object - handing the text over would send it as a JSON string.
-        var path = Session.Api(route);
-        var parameters = Gateway.ParseBody(body);
-        var result = await Gateway.TryAsync(() => Gateway.SendAsync(session.Client, method, path, parameters));
-
-        if (result is null)
+        var (status, body) = await HttpRawGateway.SendAsync(
+            session, route, method, rawBody, onChunk, CancellationToken.None);
+        if (status >= 400)
         {
-            return 1;
+            return PrintProblemBody(body, status, "HTTP");
         }
 
-        Output.Envelope(result);
+        Output.RawEnvelope(body);
         return 0;
     }
+
+    /// <summary>Calls the route over gRPC, with <c>InvokeStream</c> when <paramref name="stream"/> is set.</summary>
+    /// <param name="session">The active session.</param>
+    /// <param name="route">The route with its optional query string.</param>
+    /// <param name="method">The HTTP method the endpoint is registered under.</param>
+    /// <param name="rawBody">The JSON object body, or null.</param>
+    /// <param name="stream">Whether to call the server-streaming RPC.</param>
+    /// <param name="onChunk">Chunk callback for streaming mode.</param>
+    /// <returns>The process exit code.</returns>
+    private static async Task<int> CallGrpcAsync(
+        Session session,
+        string route,
+        string method,
+        string? rawBody,
+        bool stream,
+        Action<StreamChunk>? onChunk)
+    {
+        try
+        {
+            var envelope = stream
+                ? await session.Grpc.InvokeStreamAsync(route, method, rawBody, onChunk, CancellationToken.None)
+                : await session.Grpc.InvokeAsync(route, method, rawBody, CancellationToken.None);
+            Output.RawEnvelope(envelope);
+            return 0;
+        }
+        catch (RpcException ex)
+        {
+            AnsiConsole.MarkupLine($"[red]gRPC {Markup.Escape(ex.StatusCode.ToString())}[/] - {Markup.Escape(ex.Status.Detail)}");
+            return 1;
+        }
+    }
+
+    /// <summary>Calls the route over one reused WebSocket session and prints the reply frame.</summary>
+    /// <param name="session">The active session.</param>
+    /// <param name="route">The route with its optional query string.</param>
+    /// <param name="method">The HTTP method the endpoint is registered under.</param>
+    /// <param name="rawBody">The JSON object body, or null.</param>
+    /// <param name="onChunk">Fragment callback when the user asked to observe arrival.</param>
+    /// <returns>The process exit code.</returns>
+    private static async Task<int> CallWebSocketAsync(
+        Session session,
+        string route,
+        string method,
+        string? rawBody,
+        Action<StreamChunk>? onChunk)
+    {
+        try
+        {
+            var frame = await session.WebSocket.CallAsync(route, method, rawBody, onChunk, CancellationToken.None);
+            return PrintWebSocketFrame(frame);
+        }
+        catch (WebSocketException ex)
+        {
+            AnsiConsole.MarkupLine($"[red]WebSocket error:[/] {Markup.Escape(ex.Message)}");
+            return 1;
+        }
+        catch (WeirCliException ex)
+        {
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]");
+            return 1;
+        }
+    }
+
+    /// <summary>Prints a WebSocket reply frame, turning an error frame into a clean refusal.</summary>
+    /// <param name="frame">The reply frame text.</param>
+    /// <returns>The process exit code.</returns>
+    private static int PrintWebSocketFrame(string frame)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(frame);
+            var root = document.RootElement;
+            if (root.TryGetProperty("status", out var statusElement) &&
+                statusElement.TryGetInt32(out var status) && status >= 400)
+            {
+                return PrintProblemBody(frame, status, "WebSocket");
+            }
+
+            Output.RawEnvelope(frame, "WebSocket frame");
+            return 0;
+        }
+        catch (JsonException)
+        {
+            AnsiConsole.MarkupLine("[red]WebSocket reply is not valid JSON.[/]");
+            AnsiConsole.WriteLine(Markup.Escape(frame));
+            return 1;
+        }
+    }
+
+    /// <summary>Extracts title/detail from an error frame or problem JSON and prints it.</summary>
+    /// <param name="json">The error body or frame text.</param>
+    /// <param name="status">The status code.</param>
+    /// <param name="label">Transport label.</param>
+    /// <returns>The process exit code (1).</returns>
+    private static int PrintProblemBody(string json, int status, string label)
+    {
+        string? title = null;
+        string? detail = null;
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            var error = root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("error", out var inner) && inner.ValueKind == JsonValueKind.Object
+                ? inner
+                : root;
+            if (error.ValueKind == JsonValueKind.Object)
+            {
+                title = error.TryGetProperty("title", out var titleElement) ? titleElement.GetString() : null;
+                detail = error.TryGetProperty("detail", out var detailElement) ? detailElement.GetString() : null;
+            }
+        }
+        catch (JsonException)
+        {
+            detail = json;
+        }
+
+        return Output.Problem(status, title, detail, label);
+    }
+
+    /// <summary>Prints one streamed chunk or fragment as it arrives.</summary>
+    /// <param name="chunk">The chunk metadata.</param>
+    private static void PrintChunk(StreamChunk chunk) =>
+        AnsiConsole.MarkupLine(
+            $"[grey]chunk {chunk.Number}: {Fmt.Bytes(chunk.Bytes)} at {Fmt.N0((long)chunk.AtMs)} ms (total {Fmt.Bytes(chunk.TotalBytes)})[/]");
 }
