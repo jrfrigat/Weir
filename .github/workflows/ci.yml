@@ -7,6 +7,16 @@ on:
     branches: [ main, master ]
 
 jobs:
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Building the host image on every push/PR keeps the Dockerfile, the non-root runtime stage and
+      # the published-layout publish step alive before a release tag depends on them.
+      - name: Build host image
+        run: docker build -f build/Dockerfile -t weir:ci .
+
   build-test:
     runs-on: ubuntu-latest
     steps:

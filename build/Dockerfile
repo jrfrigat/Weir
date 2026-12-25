@@ -22,6 +22,12 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /app ./
 
+# Run as the non-root user the aspnet image defines ($APP_UID, the "app" account). The application
+# directory is owned by root, so give the app its own /app/logs: the default rolling file log stays
+# writable without a mounted volume, while Kubernetes manifests switch logging to stdout.
+RUN mkdir -p /app/logs && chown "$APP_UID" /app/logs
+USER $APP_UID
+
 EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080
 # Avoid huge pages for sparse pthread stacks and excessive retained free native arenas.
