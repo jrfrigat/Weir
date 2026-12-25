@@ -10,7 +10,7 @@ endpoint API на порту 8080; admin-поверхность на 8081 ост
 - кластер Docker Swarm (`docker swarm init` на менеджере);
 - БД control plane PostgreSQL, Redis и целевые базы данных (например, тестовая `WeirDemo`), доступные с узлов
   swarm;
-- свежий образ, например `ghcr.io/jrfrigat/weir:4.0.0` (переопределяется через `WEIR_IMAGE`).
+- свежий образ, например `ghcr.io/jrfrigat/weir:5.0.0` (переопределяется через `WEIR_IMAGE`).
 
 ## 1. Создание секретов
 
@@ -32,7 +32,7 @@ reverse proxy обращается к overlay-сети (нужно для `X-For
 ## 2. Деплой и проверка
 
 ```sh
-WEIR_IMAGE=ghcr.io/jrfrigat/weir:4.0.0 docker stack deploy -c deploy/swarm/docker-stack.yml weir
+WEIR_IMAGE=ghcr.io/jrfrigat/weir:5.0.0 docker stack deploy -c deploy/swarm/docker-stack.yml weir
 docker stack services weir
 docker service ps weir_weir
 docker service logs --tail 50 weir_weir

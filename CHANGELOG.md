@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-25
+
 ### Added
 
 - `samples/client` CLI (`weir-sample`) now shows the same `call` over all three data-plane transports:
