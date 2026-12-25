@@ -48,17 +48,17 @@
                 <FlareText Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">@string.Format(AdminStrings.Audit_EntriesLoaded, _entries.Count)</FlareText>
             </ToolbarContent>
             <Columns>
-                <FlareColumn TItem="AuditEntry" Id="time" Title="@AdminStrings.Audit_ColumnTime" Field="@(e => (object?)e.Timestamp.ToLocalTime().ToString("MM-dd HH:mm:ss"))" Sortable="true" />
-                <FlareColumn TItem="AuditEntry" Id="category" Title="@AdminStrings.Audit_ColumnCategory" Field="@(e => (object?)e.Category)" Sortable="true" Filterable="true">
+                <FlareTypedColumn TItem="AuditEntry" TValue="string" Id="time" Title="@AdminStrings.Audit_ColumnTime" Field="@(e => e.Timestamp.ToLocalTime().ToString("MM-dd HH:mm:ss"))" Sortable="true" />
+                <FlareTypedColumn TItem="AuditEntry" TValue="string" Id="category" Title="@AdminStrings.Audit_ColumnCategory" Field="@(e => e.Category)" Sortable="true" Filterable="true">
                     <Template>
                         <FlareStack Row Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall">
                             <FlareIconView Value="@MaterialDesign3Icons.Regular.FiberManualRecord" Size="0.7rem" Color="@KindColor(context.Category)" />
                             <FlareText Element="span" Mono="true">@context.Category</FlareText>
                         </FlareStack>
                     </Template>
-                </FlareColumn>
-                <FlareColumn TItem="AuditEntry" Id="actor" Title="@AdminStrings.Audit_ColumnActor" Field="@(e => (object?)e.Actor)" Sortable="true" Filterable="true" />
-                <FlareColumn TItem="AuditEntry" Id="detail" Title="@AdminStrings.Audit_ColumnDetail" Field="@(e => (object?)(string.IsNullOrEmpty(e.Detail) ? e.Route : e.Detail))" Filterable="true" />
+                </FlareTypedColumn>
+                <FlareTypedColumn TItem="AuditEntry" TValue="string" Id="actor" Title="@AdminStrings.Audit_ColumnActor" Field="@(e => e.Actor ?? string.Empty)" Sortable="true" Filterable="true" />
+                <FlareTypedColumn TItem="AuditEntry" TValue="string" Id="detail" Title="@AdminStrings.Audit_ColumnDetail" Field="@(e => (string.IsNullOrEmpty(e.Detail) ? e.Route : e.Detail) ?? string.Empty)" Filterable="true" />
                 <FlareColumn TItem="AuditEntry" Id="outcome" Title="@AdminStrings.Audit_ColumnOutcome" Filterable="true">
                     <Template>
                         <FlareText Element="span" Mono="true" Color="@OutcomeColor(context.Outcome)">@context.Outcome</FlareText>

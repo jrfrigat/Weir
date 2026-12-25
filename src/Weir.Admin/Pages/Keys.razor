@@ -50,18 +50,18 @@
         <FlareDataGrid @ref="_grid" Items="@_keys" Dense="true" Striped="true" Hoverable="true" PageSize="50" Height="auto">
             <EmptyStateContent><NoMatchState OnClear="ClearFiltersAsync" /></EmptyStateContent>
             <Columns>
-                <FlareColumn TItem="ApiKeyInfo" Id="name" Title="@AdminStrings.Common_Name" Field="@(k => (object?)k.Name)" Sortable="true" Filterable="true" />
+                <FlareTypedColumn TItem="ApiKeyInfo" TValue="string" Id="name" Title="@AdminStrings.Common_Name" Field="@(k => k.Name)" Sortable="true" Filterable="true" />
                 <FlareColumn TItem="ApiKeyInfo" Id="key" Title="@AdminStrings.Keys_ColumnKey">
                     <Template><FlareText Element="span" Mono="true" Color="FlareColor.OnSurfaceVariant">@context.Prefix</FlareText></Template>
                 </FlareColumn>
                 <FlareColumn TItem="ApiKeyInfo" Id="scopes" Title="@AdminStrings.Keys_Scopes">
                     <Template><FlareText Element="span" Mono="true" Color="FlareColor.Primary">@string.Join(", ", context.Scopes)</FlareText></Template>
                 </FlareColumn>
-                <FlareColumn TItem="ApiKeyInfo" Id="procedure-access" Title="@AdminStrings.Keys_ProcedureAccess" Field="@(k => (object?)GrantsSummary(k.Grants))" Filterable="true" />
-                <FlareColumn TItem="ApiKeyInfo" Id="mtls" Title="@AdminStrings.Keys_Mtls" Field="@(k => (object?)MtlsSummary(k.Mtls))" Filterable="true" />
-                <FlareColumn TItem="ApiKeyInfo" Id="cors" Title="@AdminStrings.Keys_Cors" Field="@(k => (object?)CorsSummary(k.Cors))" Filterable="true" />
-                <FlareColumn TItem="ApiKeyInfo" Id="created" Title="@AdminStrings.Keys_ColumnCreated" Field="@(k => (object?)k.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd"))" Sortable="true" />
-                <FlareColumn TItem="ApiKeyInfo" Id="last-used" Title="@AdminStrings.Keys_ColumnLastUsed" Field="@(k => (object?)(k.LastUsedAt.HasValue ? k.LastUsedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "-"))" Sortable="true" />
+                <FlareTypedColumn TItem="ApiKeyInfo" TValue="string" Id="procedure-access" Title="@AdminStrings.Keys_ProcedureAccess" Field="@(k => GrantsSummary(k.Grants))" Filterable="true" />
+                <FlareTypedColumn TItem="ApiKeyInfo" TValue="string" Id="mtls" Title="@AdminStrings.Keys_Mtls" Field="@(k => MtlsSummary(k.Mtls))" Filterable="true" />
+                <FlareTypedColumn TItem="ApiKeyInfo" TValue="string" Id="cors" Title="@AdminStrings.Keys_Cors" Field="@(k => CorsSummary(k.Cors))" Filterable="true" />
+                <FlareTypedColumn TItem="ApiKeyInfo" TValue="string" Id="created" Title="@AdminStrings.Keys_ColumnCreated" Field="@(k => k.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd"))" Sortable="true" />
+                <FlareTypedColumn TItem="ApiKeyInfo" TValue="string" Id="last-used" Title="@AdminStrings.Keys_ColumnLastUsed" Field="@(k => k.LastUsedAt.HasValue ? k.LastUsedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "-")" Sortable="true" />
                 <FlareColumn TItem="ApiKeyInfo" Id="status" Title="@AdminStrings.Keys_ColumnStatus">
                     <Template><FlareChip Size="ChipSize.Sm" Variant="ChipVariant.Filled" Color="@(context.Enabled ? FlareColor.Success : FlareColor.Default)" Label="@(context.Enabled ? AdminStrings.Keys_StatusActive : AdminStrings.Keys_StatusRevoked)" /></Template>
                 </FlareColumn>

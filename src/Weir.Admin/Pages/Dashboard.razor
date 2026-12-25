@@ -141,9 +141,9 @@
             <FlareDataGrid @ref="_grid" TItem="EndpointMetrics" Items="@(_endpoints.OrderByDescending(e => e.Count).ToList())" Dense="true" Striped="true" Hoverable="true" PageSize="50" Height="auto" RowClick="@(e => Nav.NavigateTo($"/logs?route={Uri.EscapeDataString(e.Route)}"))">
                 <EmptyStateContent><NoMatchState OnClear="ClearFiltersAsync" /></EmptyStateContent>
                 <Columns>
-                    <FlareColumn TItem="EndpointMetrics" Id="route" Title="@AdminStrings.Dashboard_ColumnRoute" Field="@(e => (object?)e.Route)" Sortable="true" Filterable="true" />
-                    <FlareColumn TItem="EndpointMetrics" Id="object" Title="@AdminStrings.Dashboard_ColumnObject" Field="@(e => (object?)e.ObjectName)" Sortable="true" Filterable="true" />
-                    <FlareColumn TItem="EndpointMetrics" Id="count" Title="@AdminStrings.Dashboard_ColumnCount" Field="@(e => (object?)e.Count)" Sortable="true" Align="ColumnAlign.End" />
+                    <FlareTypedColumn TItem="EndpointMetrics" TValue="string" Id="route" Title="@AdminStrings.Dashboard_ColumnRoute" Field="@(e => e.Route)" Sortable="true" Filterable="true" />
+                    <FlareTypedColumn TItem="EndpointMetrics" TValue="string" Id="object" Title="@AdminStrings.Dashboard_ColumnObject" Field="@(e => e.ObjectName ?? string.Empty)" Sortable="true" Filterable="true" />
+                    <FlareTypedColumn TItem="EndpointMetrics" TValue="long" Id="count" Title="@AdminStrings.Dashboard_ColumnCount" Field="@(e => e.Count)" Sortable="true" Align="ColumnAlign.End" />
                     <FlareColumn TItem="EndpointMetrics" Id="error-pct" Title="@AdminStrings.Dashboard_ColumnErrorPct" Align="ColumnAlign.End">
                         <Template>
                             <FlareText Element="span" Mono="true" Color="@(context.ErrorRate > 0 ? FlareColor.Error : FlareColor.OnSurfaceVariant)">@Pct2(context.ErrorRate)</FlareText>

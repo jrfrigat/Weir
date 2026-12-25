@@ -41,9 +41,14 @@
   Npgsql 11.0.0, Microsoft.Data.SqlClient 8.0.0, MySqlConnector 3.0.0,
   Microsoft.IO.RecyclableMemoryStream 4.0.1, OpenTelemetry 1.22.0, Serilog.AspNetCore 11.0.1,
   Serilog.Sinks.File 8.0.0, StackExchange.Redis 3.6.0, Grpc 2.85.0, Testcontainers 4.17.0,
-  xunit.runner.visualstudio 4.0.2 и Flare 0.73.8. Flare удалил FlareLinkTabs в 0.61, поэтому
+  xunit.runner.visualstudio 4.0.2 и Flare 0.74.1. Flare удалил FlareLinkTabs в 0.61, поэтому
   вкладки маршрутов в app bar теперь собраны на FlareNavLink с классами tab bar, как рекомендует
-  Flare. Описание в Docker Hub теперь говорит .NET 11 вместо .NET 10.
+  Flare. Весь диапазон Flare 0.56.0 - 0.74.1 перепроверен: админка получает строки грида без
+  ключей, кэш options у select/combobox, диалоги, drawer и popover в top layer и chrome Visual
+  Studio через роли палитры; сортируемые строковые и числовые колонки гридов переведены на
+  FlareTypedColumn, неиспользуемый пакет Flare.Components.IDE и его stylesheet удалены, тема
+  регистрируется один раз, а InfoPopover не даёт объемлющему label поля перехватить клик.
+  Описание в Docker Hub теперь говорит .NET 11 вместо .NET 10.
 - Bootstrap-админ создаётся идемпотентно при одновременном старте нескольких реплик на пустой
   control plane: проигравший гонку вставки перечитывает таблицу админов и продолжает старт вместо
   падения.

@@ -15,16 +15,22 @@
    - the trigger it wraps AnchorContent in is already role="button" with its own tab stop, so the
      anchor must be the icon itself. A FlareIconButton in there nests a button inside a button and
      stops the click reaching the trigger. The name the trigger then lacks comes from the
-     visually-hidden label beside the icon. *@
-<FlarePopover @bind-Open="_open" Trigger="PopoverTrigger.Click" Placement="Placement.BottomStart" MaxWidth="24rem" Arrow="true">
-    <AnchorContent>
-        <FlareIconView Value="@MaterialDesign3Icons.Regular.Info" Size="1rem" Color="FlareColor.OnSurfaceVariant" />
-        <span class="flare-visually-hidden">@AdminStrings.Common_MoreInfo</span>
-    </AnchorContent>
-    <ChildContent>
-        <FlareText Typo="TypographyScale.BodySmall">@Text</FlareText>
-    </ChildContent>
-</FlarePopover>
+     visually-hidden label beside the icon.
+
+   The wrapper stops a click on the icon from activating an enclosing field label: that default
+   action focuses the field, which fires focusout and closes the popover right after the click
+   opens it. Keyboard activation does not trigger a label, so only the pointer needs the guard. *@
+<span style="display:contents" @onclick="PreventLabelActivation" @onclick:preventDefault>
+    <FlarePopover @bind-Open="_open" Trigger="PopoverTrigger.Click" Placement="Placement.BottomStart" MaxWidth="24rem" Arrow="true">
+        <AnchorContent>
+            <FlareIconView Value="@MaterialDesign3Icons.Regular.Info" Size="1rem" Color="FlareColor.OnSurfaceVariant" />
+            <span class="flare-visually-hidden">@AdminStrings.Common_MoreInfo</span>
+        </AnchorContent>
+        <ChildContent>
+            <FlareText Typo="TypographyScale.BodySmall">@Text</FlareText>
+        </ChildContent>
+    </FlarePopover>
+</span>
 
 @code {
     /// <summary>Whether the explanation is showing. Bound, because the Click trigger drives it.</summary>
@@ -32,4 +38,12 @@
 
     /// <summary>The explanation to show. The same words the field used to carry as helper text.</summary>
     [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Prevents a click on the anchor from running an enclosing field label's default action. The
+    /// action would move focus to the field and the popover's focus-out dismissal would close it.
+    /// </summary>
+    private static void PreventLabelActivation()
+    {
+    }
 }

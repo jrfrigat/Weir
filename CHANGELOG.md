@@ -41,9 +41,14 @@ All notable changes to this project are documented here. The format is based on
   Dapper 2.1.100, Npgsql 11.0.0, Microsoft.Data.SqlClient 8.0.0, MySqlConnector 3.0.0,
   Microsoft.IO.RecyclableMemoryStream 4.0.1, OpenTelemetry 1.22.0, Serilog.AspNetCore 11.0.1,
   Serilog.Sinks.File 8.0.0, StackExchange.Redis 3.6.0, Grpc 2.85.0, Testcontainers 4.17.0,
-  xunit.runner.visualstudio 4.0.2 and Flare 0.73.8. Flare removed FlareLinkTabs in 0.61, so the
-  app-bar route tabs now use FlareNavLink with the tab bar classes, as Flare documents. The
-  Docker Hub description now says .NET 11 instead of .NET 10.
+  xunit.runner.visualstudio 4.0.2 and Flare 0.74.1. Flare removed FlareLinkTabs in 0.61, so the
+  app-bar route tabs now use FlareNavLink with the tab bar classes, as Flare documents. The full
+  Flare 0.56.0 to 0.74.1 range was rechecked: the admin now takes Flare's unkeyed grid rows,
+  cached select/combobox options, top-layer dialogs, drawers and popovers, and palette-role
+  Visual Studio chrome; its sortable string and numeric grid columns use FlareTypedColumn, the
+  unused Flare.Components.IDE package and stylesheet are gone, the theme is registered once, and
+  InfoPopover keeps an enclosing field label from stealing the click. The Docker Hub description
+  now says .NET 11 instead of .NET 10.
 - Bootstrap admin creation is idempotent when several replicas start at once on an empty control
   plane: losing the insert race re-checks the admin table and continues instead of failing startup.
 - Documentation covers Kubernetes and Docker Swarm deployment, the split between restart-required

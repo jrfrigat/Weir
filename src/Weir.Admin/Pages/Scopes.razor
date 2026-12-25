@@ -46,10 +46,10 @@
         <FlareDataGrid @ref="_grid" Items="@_scopes" Dense="true" Striped="true" Hoverable="true" PageSize="50" Height="auto">
             <EmptyStateContent><NoMatchState OnClear="ClearFiltersAsync" /></EmptyStateContent>
             <Columns>
-                <FlareColumn TItem="Scope" Id="scope" Title="@AdminStrings.Scopes_ColumnScope" Field="@(s => (object?)s.Name)" Sortable="true" Filterable="true">
+                <FlareTypedColumn TItem="Scope" TValue="string" Id="scope" Title="@AdminStrings.Scopes_ColumnScope" Field="@(s => s.Name)" Sortable="true" Filterable="true">
                     <Template><FlareCode>@context.Name</FlareCode></Template>
-                </FlareColumn>
-                <FlareColumn TItem="Scope" Id="description" Title="@AdminStrings.Common_Description" Field="@(s => (object?)s.Description)" Sortable="true" Filterable="true" />
+                </FlareTypedColumn>
+                <FlareTypedColumn TItem="Scope" TValue="string" Id="description" Title="@AdminStrings.Common_Description" Field="@(s => s.Description ?? string.Empty)" Sortable="true" Filterable="true" />
                 <FlareColumn TItem="Scope" Id="keys" Title="@AdminStrings.Scopes_ColumnKeys" Align="ColumnAlign.End">
                     <Template><FlareText Element="span" Mono="true" Color="FlareColor.OnSurfaceVariant">@KeyCount(context.Name)</FlareText></Template>
                 </FlareColumn>

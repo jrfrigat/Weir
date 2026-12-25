@@ -1,7 +1,6 @@
-// Weir Admin (Blazor WebAssembly PWA) entry point: registers Flare theming and the IDE component
-// pack, sets up JWT auth state and a Bearer-enabled HttpClient, and starts the app.
+// Weir Admin (Blazor WebAssembly PWA) entry point: registers Flare theming, sets up JWT auth state
+// and a Bearer-enabled HttpClient, and starts the app.
 using Flare.Abstractions.Tokens;
-using Flare.Components.IDE;
 using Flare.Extensions;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
@@ -19,12 +18,11 @@ builder.Services.AddFlare(options =>
 {
     // A single theme: the Visual Studio 2026 design (its geometry and base stylesheets) recoloured
     // with the Command Center palette (cyan on near-black). Dark-only ops console, no runtime theme
-    // or light/dark switching.
-    options.DefaultTheme = new CommandCenterTheme();
+    // or light/dark switching, so the theme is registered once below and selected by id here.
+    options.DefaultThemeId = CommandCenterTheme.ThemeId;
     options.DefaultMode = ThemeMode.Dark;
 });
 builder.Services.AddFlareTheme(new CommandCenterTheme());
-builder.Services.AddFlareIde();
 
 // PWA update detection: Flare's version-check service registers the service worker and polls the
 // deployed asset manifest for a new build, raising NewVersionAvailable (surfaced by PwaUpdater as a
