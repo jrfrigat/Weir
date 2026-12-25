@@ -35,6 +35,7 @@ using Weir.Host.Grpc;
 using Weir.Host.Health;
 using Weir.Host.Http;
 using Weir.Host.Audit;
+using Weir.Host.Configuration;
 using Weir.Host.Options;
 using Weir.Host.Plugins;
 using Weir.Host.Realtime;
@@ -45,6 +46,13 @@ using Weir.Host.Security;
 using IPNetwork = System.Net.IPNetwork;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Docker Swarm secrets and mounted Kubernetes Secret volumes are files. A *_FILE environment
+// variable names the file whose contents become the value of the same configuration key without the
+// suffix (Weir__Jwt__SigningKey_FILE=/run/secrets/weir-jwt -> Weir:Jwt:SigningKey). The source is
+// added after the default providers, so it overrides a plain environment variable of the same key.
+// Files are read once here at startup; values are never logged.
+builder.Configuration.AddInMemoryCollection(EnvironmentFileSecrets.Read(Environment.GetEnvironmentVariables()));
 
 // Structured logging via Serilog: a rolling file sink (directory, interval, size, retention and format
 // from Weir:Logging) plus an optional console sink. Configured before the container is built so every

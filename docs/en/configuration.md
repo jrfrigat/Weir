@@ -153,6 +153,30 @@ firewall keeps private.
 | AccessTokenMinutes | `30` | Admin access-token lifetime. Kept short because a refresh token silently renews the session; a shorter access token narrows the window a leaked or not-yet-revoked token is usable. Tokens are also revocable before expiry: changing an admin's password, or disabling the account, rejects that admin's outstanding tokens on the next request. |
 | RefreshTokenDays | `14` | Admin refresh-token lifetime. A refresh token is long-lived, revocable and rotated on each use; it is exchanged (`POST /admin/api/auth/refresh`) for a fresh access token when the access token expires. A password change or sign-out revokes it. |
 
+### Secrets from files (`*_FILE`)
+
+Any configuration key can take its value from a file instead of the environment: set an environment
+variable named after the key with `_FILE` appended and put the file path in its value. The variable
+uses the same double-underscore environment spelling as any other Weir setting:
+
+```sh
+Weir__Jwt__SigningKey_FILE=/run/secrets/weir-jwt-signing-key
+Weir__ControlPlane__ConnectionString_FILE=/run/secrets/weir-control-plane
+Weir__DataConnections__default__ConnectionString_FILE=/run/secrets/sales-db
+```
+
+- `Weir__Jwt__SigningKey_FILE` supplies `Weir:Jwt:SigningKey`, `Weir__ControlPlane__ConnectionString_FILE`
+  supplies `Weir:ControlPlane:ConnectionString`, and so on. This is the native way to pass Docker Swarm
+  secrets and mounted Kubernetes Secret files.
+- The file is read as UTF-8; trailing line breaks (CR/LF) are stripped and nothing else is trimmed.
+- `*_FILE` overrides a plain environment variable for the same key when both are set.
+- A missing or unreadable file, an empty path or a file over 1 MiB stops startup with an error naming
+  the variable and the path; the content is never logged or included in the error message.
+- Files are read once at startup, so a changed secret file takes effect after a restart. Every key
+  works this way, including `Weir:Jwt:SigningKey`, `Weir:ControlPlane:ConnectionString`,
+  `Weir:DataConnections:*:ConnectionString`, `Weir:Admin:Password`,
+  `Weir:RateLimit:RedisConnectionString` and `Weir:ResponseCache:Redis:ConnectionString`.
+
 ### `Weir:DataPlane`
 
 Guards that protect the service and the database from a single expensive call. These values are the

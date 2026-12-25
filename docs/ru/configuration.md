@@ -155,6 +155,30 @@ VPN или фаервол.
 | AccessTokenMinutes | `30` | Время жизни access-токена админа. Короткое, потому что refresh-токен незаметно продлевает сессию; более короткий access-токен сужает окно, в котором утёкший или ещё не отозванный токен пригоден. Токены также отзываемы до истечения: смена пароля админа или отключение аккаунта отклоняет его действующие токены при следующем запросе. |
 | RefreshTokenDays | `14` | Время жизни refresh-токена админа. Refresh-токен долгоживущий, отзываемый и ротируется при каждом использовании; он обменивается (`POST /admin/api/auth/refresh`) на новый access-токен, когда access-токен истекает. Смена пароля или выход его отзывают. |
 
+### Секреты из файлов (`*_FILE`)
+
+Любой ключ конфигурации может взять значение из файла, а не из окружения: задайте переменную
+окружения с именем ключа и суффиксом `_FILE`, а в значении укажите путь к файлу. Имя переменной
+использует то же двойное подчёркивание, что и остальные настройки Weir:
+
+```sh
+Weir__Jwt__SigningKey_FILE=/run/secrets/weir-jwt-signing-key
+Weir__ControlPlane__ConnectionString_FILE=/run/secrets/weir-control-plane
+Weir__DataConnections__default__ConnectionString_FILE=/run/secrets/sales-db
+```
+
+- `Weir__Jwt__SigningKey_FILE` задаёт `Weir:Jwt:SigningKey`,
+  `Weir__ControlPlane__ConnectionString_FILE` задаёт `Weir:ControlPlane:ConnectionString`, и так
+  далее. Это штатный способ передать Docker Swarm secrets и смонтированные файлы Kubernetes Secret.
+- Файл читается как UTF-8; завершающие переводы строки (CR/LF) обрезаются, остальное не трогается.
+- `*_FILE` перекрывает обычную переменную окружения того же ключа, если заданы обе.
+- Отсутствующий или нечитаемый файл, пустой путь или файл больше 1 МиБ останавливают старт ошибкой с
+  именем переменной и путём; содержимое не попадает ни в лог, ни в текст ошибки.
+- Файлы читаются один раз на старте, поэтому изменённый файл секрета применяется после перезапуска.
+  Так работает любой ключ, включая `Weir:Jwt:SigningKey`, `Weir:ControlPlane:ConnectionString`,
+  `Weir:DataConnections:*:ConnectionString`, `Weir:Admin:Password`,
+  `Weir:RateLimit:RedisConnectionString` и `Weir:ResponseCache:Redis:ConnectionString`.
+
 ### `Weir:DataPlane`
 
 Гарды, защищающие сервис и базу от одного тяжёлого вызова. Это seed / значения по умолчанию;
