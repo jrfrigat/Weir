@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [5.0.1] - 2026-12-26
+
+### Changed
+
+- Updated Flare to 0.74.3. Between 0.74.1 and 0.74.3 Flare fixed and then reverted the
+  scroll-driven virtual window of `FlareDataGrid` (the simple client-side virtual path is back on
+  Blazor `Virtualize`), removing the public virtual-window API; Weir's paged grids never used it,
+  so the admin needed no changes.
+
 ## [5.0.0] - 2026-12-25
 
 ### Added

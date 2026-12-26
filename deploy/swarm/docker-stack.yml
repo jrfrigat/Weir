@@ -6,7 +6,7 @@ version: "3.8"
 
 services:
   weir:
-    image: ${WEIR_IMAGE:-ghcr.io/jrfrigat/weir:5.0.0}
+    image: ${WEIR_IMAGE:-ghcr.io/jrfrigat/weir:5.0.1}
     # Drain in-flight requests on SIGTERM (stop_grace_period covers the 900 s request timeout).
     stop_grace_period: 950s
     # Only the endpoint API (8080) is published through the routing mesh. The admin surface (8081)

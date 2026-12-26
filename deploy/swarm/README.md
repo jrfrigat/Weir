@@ -10,7 +10,7 @@ only the endpoint API on port 8080; the admin surface on 8081 stays on the overl
 - a Docker Swarm cluster (`docker swarm init` on the manager);
 - a PostgreSQL control-plane database, Redis and the target data database(s) (for example the `WeirDemo` sample database) reachable
   from the swarm nodes;
-- a recent image, e.g. `ghcr.io/jrfrigat/weir:5.0.0` (override with `WEIR_IMAGE`).
+- a recent image, e.g. `ghcr.io/jrfrigat/weir:5.0.1` (override with `WEIR_IMAGE`).
 
 ## 1. Create the secrets
 
@@ -31,7 +31,7 @@ uses to reach the overlay network (needed for `X-Forwarded-For` and forwarded cl
 ## 2. Deploy and check
 
 ```sh
-WEIR_IMAGE=ghcr.io/jrfrigat/weir:5.0.0 docker stack deploy -c deploy/swarm/docker-stack.yml weir
+WEIR_IMAGE=ghcr.io/jrfrigat/weir:5.0.1 docker stack deploy -c deploy/swarm/docker-stack.yml weir
 docker stack services weir
 docker service ps weir_weir
 docker service logs --tail 50 weir_weir

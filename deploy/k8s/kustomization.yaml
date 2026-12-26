@@ -14,4 +14,4 @@ resources:
 # `kustomize edit set image ghcr.io/jrfrigat/weir=ghcr.io/jrfrigat/weir:<version>`).
 images:
   - name: ghcr.io/jrfrigat/weir
-    newTag: "5.0.0"
+    newTag: "5.0.1"
